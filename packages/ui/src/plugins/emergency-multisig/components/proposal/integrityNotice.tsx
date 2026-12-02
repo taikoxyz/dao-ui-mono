@@ -4,11 +4,19 @@ import { COMMITMENT_ISSUE_TEXT } from "../../utils/commitments";
 
 /**
  * Tells signers whether the decrypted proposal matches what was committed onchain.
- * Renders nothing when there is nothing decrypted or the payload is verified.
+ * Renders nothing once the payload is verified.
  */
 export const IntegrityNotice: React.FC<{ integrity: ProposalIntegrity }> = ({ integrity }) => {
   if (integrity.status === "checking") {
     return <AlertInline variant="info" message="Checking the decrypted proposal against its onchain commitments…" />;
+  }
+  if (integrity.status === "unavailable") {
+    return (
+      <AlertInline
+        variant="info"
+        message="This proposal can only be reviewed and approved once your account has decrypted it and it has been checked against its onchain commitments."
+      />
+    );
   }
   if (integrity.status !== "mismatch") return null;
 

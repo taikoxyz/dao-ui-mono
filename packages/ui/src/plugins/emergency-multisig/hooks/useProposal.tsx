@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useBlockNumber, useReadContract } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
-import { toHex } from "viem";
+import { keccak256, toHex } from "viem";
+import { NO_PERSIST_META } from "@/utils/queryPersistence";
 import { EmergencyMultisigPluginAbi } from "@/plugins/emergency-multisig/artifacts/EmergencyMultisigPlugin";
 import { RawAction, ProposalMetadata } from "@/utils/types";
 import {
@@ -102,9 +103,12 @@ function useCommitmentIntegrity(
       proposalData?.destActionsHash,
       proposalData?.publicMetadataUriHash,
       proposalData?.destinationPlugin,
-      privateRawActions ? toHex(privateRawActions) : null,
-      privateRawMetadata,
+      // Digests only: the decrypted payload itself must never appear in a query key.
+      privateRawActions ? keccak256(privateRawActions) : null,
+      privateRawMetadata !== null ? keccak256(toHex(privateRawMetadata)) : null,
     ],
+    // Recompute every session instead of restoring a verdict from localStorage.
+    meta: NO_PERSIST_META,
     queryFn: () =>
       checkEmergencyCommitments(
         { rawActions: privateRawActions!, actions: privateActions!, rawMetadata: privateRawMetadata! },

@@ -29,10 +29,12 @@ interface IProposalActionsProps {
   actions?: RawAction[];
   onRemove?: (index: number) => any;
   executionTxHash?: string;
+  /** Decrypted (confidential) actions: decoded trees are kept out of the persisted cache. */
+  confidential?: boolean;
 }
 
 export const ProposalActions: React.FC<IProposalActionsProps> = (props) => {
-  const { actions, description, emptyListDescription, onRemove, executionTxHash } = props;
+  const { actions, description, emptyListDescription, onRemove, executionTxHash, confidential } = props;
 
   let message: string;
   if (actions?.length) {
@@ -68,6 +70,7 @@ export const ProposalActions: React.FC<IProposalActionsProps> = (props) => {
               key={index}
               index={index}
               rawAction={action}
+              confidential={confidential}
               onRemove={onRemove ? () => onRemove?.(index) : undefined}
             />
           ))}
@@ -77,15 +80,26 @@ export const ProposalActions: React.FC<IProposalActionsProps> = (props) => {
   );
 };
 
-const ActionItem = ({ index, rawAction, onRemove }: { index: number; rawAction: RawAction; onRemove?: () => any }) => {
-  const { node, isLoading, isError } = useActionTree(rawAction);
+const ActionItem = ({
+  index,
+  rawAction,
+  confidential,
+  onRemove,
+}: {
+  index: number;
+  rawAction: RawAction;
+  confidential?: boolean;
+  onRemove?: () => any;
+}) => {
+  const { node, isLoading, isError } = useActionTree(rawAction, { confidential });
   const title = `Action ${index + 1}`;
   const headline = node ? leadParts(node).text : "";
   const label = node ? contractLabel(node) : null;
   const chain = node ? chainLabel(node.chainId) : null;
   // Collapsed header reflects the WORST trust across the whole subtree, so a
   // "Verified" wrapper can't mask an unverified descendant before it's expanded.
-  const headerTrust = node ? (node.children.length > 0 ? worstTrust(node) : node.trust) : null;
+  // worstTrust also downgrades a truncated node that has no decoded children.
+  const headerTrust = node ? worstTrust(node) : null;
 
   return (
     <AccordionItem className="border-t border-t-neutral-100 bg-neutral-0" value={title}>

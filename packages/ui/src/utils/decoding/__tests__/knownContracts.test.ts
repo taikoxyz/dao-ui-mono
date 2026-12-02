@@ -24,6 +24,7 @@ vi.mock("@/constants", () => ({
   TAIKO_L2_BRIDGE_ADDRESS: TAIKO_L2_BRIDGE,
   TAIKO_L2_SIGNAL_SERVICE_ADDRESS: TAIKO_L2_SIGNAL,
   TAIKO_L2_CHAIN_ID: 167000,
+  PUB_CHAIN: { id: 1 },
 }));
 
 const { isKnownExecutor, isKnownBridge } = await import("../knownContracts");

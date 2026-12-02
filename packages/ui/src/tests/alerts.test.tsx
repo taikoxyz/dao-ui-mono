@@ -9,7 +9,11 @@ const mocks = vi.hoisted(() => {
   const refetchProposal = vi.fn();
   const refetchApprovals = vi.fn();
   const refetchCanApprove = vi.fn();
+  const integrity: { current: { status: string } } = { current: { status: "verified" } };
   return {
+    integrity,
+    writeContract: vi.fn(),
+    writeStatus: "success" as string,
     txHash: `0x${"ab".repeat(32)}`,
     receipt: { isLoading: true, isSuccess: false },
     push: vi.fn(),
@@ -18,7 +22,7 @@ const mocks = vi.hoisted(() => {
     refetchCanApprove,
     // The data hooks of both plugins, with stable refetchers like TanStack Query's.
     proposalHooks: {
-      useProposal: () => ({ proposal: null, status: {}, refetch: refetchProposal }),
+      useProposal: () => ({ proposal: null, integrity: integrity.current, status: {}, refetch: refetchProposal }),
       useProposalApprovals: () => ({ data: [], refetch: refetchApprovals }),
       useUserCanApprove: () => ({ canApprove: true, isFetching: false, error: null, refetch: refetchCanApprove }),
     },
@@ -28,12 +32,18 @@ const mocks = vi.hoisted(() => {
 vi.mock("@/constants", () => ({
   PUB_MULTISIG_PLUGIN_ADDRESS: "0x0000000000000000000000000000000000000001",
   PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS: "0x0000000000000000000000000000000000000002",
+  PUB_CHAIN: { id: 1 },
 }));
 vi.mock("next/router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("wagmi", () => ({
   usePublicClient: () => ({ chain: { blockExplorers: { default: { url: "https://etherscan.io" } } } }),
   // The approval is already signed; each test drives its receipt.
-  useWriteContract: () => ({ writeContract: vi.fn(), data: mocks.txHash, error: null, status: "success" }),
+  useWriteContract: () => ({
+    writeContract: mocks.writeContract,
+    data: mocks.writeStatus === "success" ? mocks.txHash : undefined,
+    error: null,
+    status: mocks.writeStatus,
+  }),
   useWaitForTransactionReceipt: () => mocks.receipt,
 }));
 vi.mock("@/plugins/multisig/hooks/useProposal", () => mocks.proposalHooks);
@@ -60,6 +70,8 @@ beforeEach(() => {
   // The approval hooks scroll to the top after navigating; jsdom does not implement it.
   vi.spyOn(window, "scroll").mockImplementation(() => undefined);
   mocks.receipt = { isLoading: true, isSuccess: false };
+  mocks.integrity.current = { status: "verified" };
+  mocks.writeStatus = "success";
   probeRenders = 0;
   approveRenders = 0;
   container = document.createElement("div");
@@ -126,6 +138,44 @@ describe.each([
     expect(mocks.refetchApprovals).toHaveBeenCalledTimes(1);
     expect(mocks.refetchCanApprove).toHaveBeenCalledTimes(1);
     expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("emergency approval gate", () => {
+  let approve: () => void;
+  function Capture() {
+    api = useAlerts();
+    ({ approveProposal: approve } = useEmergencyApprove("1"));
+    return null;
+  }
+  async function renderCapture() {
+    await act(async () => {
+      root.render(
+        <AlertProvider>
+          <Capture />
+        </AlertProvider>
+      );
+    });
+  }
+
+  test.each(["unavailable", "checking", "mismatch"])("refuses to approve while integrity is %s", async (status) => {
+    mocks.writeStatus = "idle";
+    mocks.integrity.current = status === "mismatch" ? ({ status, issues: ["actions-hash"] } as never) : { status };
+    await renderCapture();
+    await act(async () => approve());
+
+    expect(mocks.writeContract).not.toHaveBeenCalled();
+    expect(messages()).toEqual(["Cannot approve this proposal"]);
+  });
+
+  test("approves a verified proposal on the app chain only", async () => {
+    mocks.writeStatus = "idle";
+    await renderCapture();
+    await act(async () => approve());
+
+    expect(mocks.writeContract).toHaveBeenCalledWith(
+      expect.objectContaining({ functionName: "approve", args: [1n], chainId: 1 })
+    );
   });
 });
 

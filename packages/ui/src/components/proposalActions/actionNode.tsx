@@ -3,7 +3,7 @@ import { formatHexString } from "@/utils/evm";
 import Link from "next/link";
 import { formatEther } from "viem";
 import type { DecodedNode, DecodedParam } from "@/utils/decoding/types";
-import { childNumber, friendlySignature, leadParts, contractLabel, chainLabel } from "./actionNode.helpers";
+import { childNumber, friendlySignature, leadParts, contractLabel, chainLabel, worstTrust } from "./actionNode.helpers";
 import { EncodedView } from "./encodedView";
 import { TrustBadge } from "./trustBadge";
 import { CopyButton } from "@/components/copy/copyButton";
@@ -186,17 +186,24 @@ const ActionRow: React.FC<{ node: DecodedNode; number: string }> = ({ node, numb
             </span>
           </span>
           <span className="flex shrink-0 flex-wrap justify-end gap-1 pt-0.5">
-            <TrustBadge trust={node.trust} />
+            {/* Worst trust across the subtree: a truncated or partly-unverified wrapper must
+                not show a green badge while its warning sits in the collapsed Inputs. */}
+            <TrustBadge trust={worstTrust(node)} />
             {chain && (
               <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-semibold text-primary-700">↗ {chain}</span>
             )}
           </span>
         </summary>
         <div className="mb-3 ml-[42px]">
-          <TruncationNotice node={node} />
           <InputsPanel node={node} />
         </div>
       </details>
+      {/* Outside <details> so the warning is visible without expanding the row. */}
+      {node.truncated && (
+        <div className="ml-[42px]">
+          <TruncationNotice node={node} />
+        </div>
+      )}
       {node.children.length > 0 && (
         <div className="ml-3 border-l-2 border-l-primary-100 pl-3">
           {node.children.map((c, i) => (
@@ -248,5 +255,10 @@ export const ActionNodeBody: React.FC<{ node: DecodedNode }> = ({ node }) => {
   }
   // Single leaf action: the accordion header already shows its title + contract,
   // so the body is just the typed inputs (no duplicate title line).
-  return <InputsPanel node={node} />;
+  return (
+    <>
+      <TruncationNotice node={node} />
+      <InputsPanel node={node} />
+    </>
+  );
 };

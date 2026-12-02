@@ -5,6 +5,7 @@ import { ProposalDataListItem } from "@aragon/ods";
 import { PleaseWaitSpinner } from "@/components/please-wait";
 import { useProposalStatus } from "../../hooks/useProposalVariantStatus";
 import { useAccount } from "wagmi";
+import { listCardText } from "@/plugins/emergency-multisig/utils/integrityDisplay";
 
 const DEFAULT_PROPOSAL_METADATA_TITLE = "(No proposal title)";
 const DEFAULT_PROPOSAL_METADATA_SUMMARY = "(The metadata of the proposal is not available)";
@@ -15,7 +16,7 @@ type ProposalInputs = {
 
 export default function ProposalCard(props: ProposalInputs) {
   const { address } = useAccount();
-  const { proposal, proposalFetchStatus, approvals } = useProposalApprove(props.proposalId.toString());
+  const { proposal, proposalFetchStatus, approvals, integrity } = useProposalApprove(props.proposalId.toString());
   const proposalStatus = useProposalStatus(proposal!);
   const showLoading = getShowProposalLoading(proposal, proposalFetchStatus);
   const hasApproved = approvals?.some((veto) => veto.approver === address);
@@ -58,11 +59,12 @@ export default function ProposalCard(props: ProposalInputs) {
     );
   }
 
+  const shown = listCardText(proposal, integrity);
   return (
     <ProposalDataListItem.Structure
       className="!p-6"
-      title={proposal.title}
-      summary={proposal.summary}
+      title={shown.title}
+      summary={shown.summary}
       href={`/plugins/emergency-council/#/proposals/${props.proposalId}`}
       voted={hasApproved}
       date={

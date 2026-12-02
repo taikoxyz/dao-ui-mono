@@ -75,7 +75,8 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
     return "pending";
   };
 
-  // Only a payload that matches its onchain commitments may be shown as the proposal's content.
+  // Only a payload that matches its onchain commitments may be shown as the proposal's content:
+  // while checking, when undecryptable, or on a mismatch, the decrypted fields stay hidden.
   const isVerified = integrity.status === "verified";
   const isMismatch = integrity.status === "mismatch";
 
@@ -92,7 +93,11 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
     <section className="flex w-screen min-w-full max-w-full flex-col items-center">
       <ProposalHeader
         proposalId={proposalId}
-        proposal={isMismatch ? { ...proposal, title: "Unverified emergency proposal", summary: "" } : proposal}
+        proposal={
+          isVerified
+            ? proposal
+            : { ...proposal, title: isMismatch ? "Unverified emergency proposal" : "Emergency proposal", summary: "" }
+        }
       />
 
       <If condition={!isConnected}>
@@ -131,7 +136,7 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
             <div className="flex w-full flex-col gap-x-12 gap-y-6 md:flex-row">
               <div className="flex flex-col gap-y-6 md:w-[63%] md:shrink-0">
                 <IntegrityNotice integrity={integrity} />
-                {!isMismatch && <BodySection body={proposal.description ?? "No description was provided"} />}
+                {isVerified && <BodySection body={proposal.description ?? "No description was provided"} />}
 
                 {/* Emergency Security Council Approval Stage */}
                 <div className="flex flex-col gap-4">
@@ -167,7 +172,7 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
                     snapshotBlock={Number(proposal?.parameters.snapshotBlock)}
                   />
                 </div>
-                {!isMismatch && (
+                {isVerified && (
                   <>
                     <ProposalL2Execution
                       actions={proposal.actions}
@@ -177,13 +182,18 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
                     />
                     <ProposalActions
                       actions={proposal.actions}
+                      confidential={true}
                       emptyListDescription="Either the proposal has no actions or they cannot be decrypted by your account"
                     />
                   </>
                 )}
               </div>
               <div className="flex flex-col gap-y-6 md:w-[33%]">
-                <CardResources gqlProposal={gqlProposal} resources={proposal.resources} title="Resources" />
+                <CardResources
+                  gqlProposal={gqlProposal}
+                  resources={isVerified ? proposal.resources : []}
+                  title="Resources"
+                />
               </div>
             </div>
           </div>

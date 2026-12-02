@@ -8,7 +8,9 @@ import { RawActionListAbi } from "../artifacts/RawActionListAbi";
 import { getContentCid } from "@/utils/ipfs";
 import { useApproverWalletList } from "@/plugins/security-council/hooks/useSignerList";
 import { useEncryptionAccounts } from "@/plugins/security-council/hooks/useEncryptionAccounts";
-import { useMultisigSettings } from "./useMultisigSettings";
+import { readMultisigSettings } from "./useMultisigSettings";
+import { useConfig } from "wagmi";
+import type { Config } from "@wagmi/core";
 
 export function useEncryptedData() {
   const {
@@ -17,7 +19,7 @@ export function useEncryptedData() {
     error: signerListError,
   } = useApproverWalletList();
   const { data: encryptionAccounts, isLoading: isLoadingPubKeys } = useEncryptionAccounts();
-  const { settings: multisigSettings } = useMultisigSettings();
+  const config = useConfig() as Config;
 
   const encryptProposalData = async (privateMetadata: ProposalMetadata, actions: RawAction[]) => {
     const actionsBytes = encodeAbiParameters(RawActionListAbi, [actions]);
@@ -41,7 +43,9 @@ export function useEncryptedData() {
     if (skipped.length > 0) {
       console.warn(`Skipped ${skipped.length} signer public key(s) that cannot be encrypted to`, skipped);
     }
-    const minApprovals = Number(multisigSettings.minApprovals ?? 1);
+    // Read the threshold fresh: a cached or missing value must not let a proposal through
+    // that too few signers can decrypt (and therefore approve).
+    const minApprovals = await readMinApprovals(config);
     if (encryptedSymKeys.length < Math.max(1, minApprovals)) {
       throw new Error(
         `Only ${encryptedSymKeys.length} signer(s) could receive the proposal, but ${minApprovals} approvals are required`
@@ -76,4 +80,18 @@ export function useEncryptedData() {
   return {
     encryptProposalData,
   };
+}
+
+export async function readMinApprovals(config: Config): Promise<number> {
+  let settings: Awaited<ReturnType<typeof readMultisigSettings>>;
+  try {
+    settings = await readMultisigSettings(config);
+  } catch (error) {
+    throw new Error("Could not read the multisig approval threshold; try again", { cause: error });
+  }
+  const minApprovals = Number(settings[1]);
+  if (!Number.isInteger(minApprovals) || minApprovals < 1) {
+    throw new Error("The multisig approval threshold is not available; try again");
+  }
+  return minApprovals;
 }
