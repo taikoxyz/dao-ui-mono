@@ -63,6 +63,8 @@ export function useActionTree(
               }
               return loadVerifiedAbiFrom(chainId, addr);
             },
+            // Target addresses of confidential actions must not be persisted either.
+            meta: options.confidential ? NO_PERSIST_META : undefined,
             // A transient ABI failure must not be pinned 30d, or the outer tree
             // refetch would just re-read the stale retryable ABI and never recover.
             staleTime: (q) => (q.state.data?.retryable ? 0 : CLEAN_ABI_STALE),
@@ -79,6 +81,7 @@ export function useActionTree(
               return loadTokenWith(tokenClient, addr);
             },
             staleTime: TOKEN_STALE,
+            meta: options.confidential ? NO_PERSIST_META : undefined,
           }),
         depth: 0,
         maxDepth: MAX_DEPTH,

@@ -15,6 +15,7 @@ import { EmergencyMultisigPluginAbi } from "../artifacts/EmergencyMultisigPlugin
 import { URL_PATTERN } from "@/utils/input-values";
 import { toHex } from "viem";
 import { useTransactionManager } from "@/hooks/useTransactionManager";
+import { ProposalPreparationError } from "../utils/emergencyPayload";
 
 const UrlRegex = new RegExp(URL_PATTERN);
 
@@ -103,7 +104,9 @@ export function useCreateProposal() {
       setIsCreating(false);
       console.error(err);
       addAlert("Could not submit the proposal", {
-        description: "Encountered an error while preparing the proposal",
+        // Preparation errors (e.g. too few signers can decrypt) tell the proposer what to fix.
+        description:
+          err instanceof ProposalPreparationError ? err.message : "Encountered an error while preparing the proposal",
         type: "error",
       });
     }

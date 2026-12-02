@@ -38,6 +38,19 @@ export const COMMITMENT_ISSUE_TEXT: Record<CommitmentIssue, string> = {
   "check-failed": "The proposal could not be checked against its onchain commitments.",
 };
 
+/** keccak256 of the ABI-encoded action list: createProposal's `destActionsHash`. */
+export function actionsCommitment(rawActions: Hex | Uint8Array): Hex {
+  return keccak256(rawActions);
+}
+
+/** keccak256 of the `ipfs://<cid>` URI of the private metadata: createProposal's `publicMetadataUriHash`. */
+export async function metadataCommitment(
+  rawMetadata: string,
+  getMetadataUri: (rawMetadata: string) => Promise<string>
+): Promise<Hex> {
+  return keccak256(toHex(await getMetadataUri(rawMetadata)));
+}
+
 /**
  * Fail-closed check of a decrypted emergency proposal against its onchain commitments.
  * `getMetadataUri` must compute the same `ipfs://<cid>` string used at creation and execution.
@@ -50,19 +63,19 @@ export async function checkEmergencyCommitments(
 ): Promise<CommitmentCheckResult> {
   const issues: CommitmentIssue[] = [];
 
-  if (!sameHash(keccak256(payload.rawActions), commitments.destActionsHash)) {
+  if (!sameHash(actionsCommitment(payload.rawActions), commitments.destActionsHash)) {
     issues.push("actions-hash");
   }
   // What is displayed is the decoded list; it must be exactly what `execute` would hash.
   const reEncoded = encodeAbiParameters(RawActionListAbi, [payload.actions as RawAction[]]);
-  if (!sameHash(keccak256(reEncoded), commitments.destActionsHash)) {
+  if (!sameHash(actionsCommitment(reEncoded), commitments.destActionsHash)) {
     issues.push("actions-encoding");
   }
 
   let metadataMatches = false;
   try {
-    const metadataUri = await getMetadataUri(payload.rawMetadata);
-    metadataMatches = sameHash(keccak256(toHex(metadataUri)), commitments.publicMetadataUriHash);
+    const metadataHash = await metadataCommitment(payload.rawMetadata, getMetadataUri);
+    metadataMatches = sameHash(metadataHash, commitments.publicMetadataUriHash);
   } catch {
     metadataMatches = false;
   }
