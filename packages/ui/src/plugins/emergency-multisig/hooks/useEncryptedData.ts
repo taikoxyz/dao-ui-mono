@@ -1,12 +1,16 @@
-import { encodeAbiParameters, isAddressEqual, keccak256, toHex } from "viem";
+import { encodeAbiParameters, keccak256, toHex } from "viem";
 import { EncryptedProposalMetadata } from "../utils/types";
 import { hexToUint8Array } from "@/utils/hex";
-import { encryptProposal, encryptSymmetricKey } from "@/utils/encryption";
+import { encryptProposal } from "@/utils/encryption";
+import { encryptForRecipients, recipientPublicKeys } from "@/utils/encryption/recipients";
 import type { ProposalMetadata, RawAction } from "@/utils/types";
 import { RawActionListAbi } from "../artifacts/RawActionListAbi";
 import { getContentCid } from "@/utils/ipfs";
 import { useApproverWalletList } from "@/plugins/security-council/hooks/useSignerList";
 import { useEncryptionAccounts } from "@/plugins/security-council/hooks/useEncryptionAccounts";
+import { readMultisigSettings } from "./useMultisigSettings";
+import { useConfig } from "wagmi";
+import type { Config } from "@wagmi/core";
 
 export function useEncryptedData() {
   const {
@@ -15,6 +19,7 @@ export function useEncryptedData() {
     error: signerListError,
   } = useApproverWalletList();
   const { data: encryptionAccounts, isLoading: isLoadingPubKeys } = useEncryptionAccounts();
+  const config = useConfig() as Config;
 
   const encryptProposalData = async (privateMetadata: ProposalMetadata, actions: RawAction[]) => {
     const actionsBytes = encodeAbiParameters(RawActionListAbi, [actions]);
@@ -28,21 +33,24 @@ export function useEncryptedData() {
     const strMetadata = JSON.stringify(privateMetadata);
     const { encrypted: cipherData, symmetricKey } = encryptProposal(strMetadata, hexToUint8Array(actionsBytes));
 
-    // Only those who are on the signerList (encryptionRecipients)
-    const encryptionPubKeys: Uint8Array[] = [];
-    if (encryptionAccounts) {
-      for (const recipient of encryptionRecipients) {
-        const account = encryptionAccounts.find(
-          (a) => isAddressEqual(a.owner, recipient) || isAddressEqual(a.appointedAgent, recipient)
-        );
-        if (!account) continue;
+    // Only those who are on the signerList (encryptionRecipients) and have a usable key.
+    // Seats without a registered key (publicKey == 0) are skipped, not fatal.
+    const encryptionPubKeys = recipientPublicKeys(encryptionRecipients, encryptionAccounts ?? []);
 
-        encryptionPubKeys.push(hexToUint8Array(account.publicKey));
-      }
+    // Encrypt the symmetric key for each member independently; a key libsodium rejects
+    // (e.g. a low-order point) is skipped instead of aborting the whole proposal.
+    const { encrypted: encryptedSymKeys, skipped } = encryptForRecipients(symmetricKey, encryptionPubKeys);
+    if (skipped.length > 0) {
+      console.warn(`Skipped ${skipped.length} signer public key(s) that cannot be encrypted to`, skipped);
     }
-
-    // Encrypting the symmetric key so that each individual member can recover it
-    const encryptedSymKeys = encryptSymmetricKey(symmetricKey, encryptionPubKeys);
+    // Read the threshold fresh: a cached or missing value must not let a proposal through
+    // that too few signers can decrypt (and therefore approve).
+    const minApprovals = await readMinApprovals(config);
+    if (encryptedSymKeys.length < Math.max(1, minApprovals)) {
+      throw new Error(
+        `Only ${encryptedSymKeys.length} signer(s) could receive the proposal, but ${minApprovals} approvals are required`
+      );
+    }
 
     // Hash the raw actions
     const hashedActions = keccak256(actionsBytes);
@@ -72,4 +80,18 @@ export function useEncryptedData() {
   return {
     encryptProposalData,
   };
+}
+
+export async function readMinApprovals(config: Config): Promise<number> {
+  let settings: Awaited<ReturnType<typeof readMultisigSettings>>;
+  try {
+    settings = await readMultisigSettings(config);
+  } catch (error) {
+    throw new Error("Could not read the multisig approval threshold; try again", { cause: error });
+  }
+  const minApprovals = Number(settings[1]);
+  if (!Number.isInteger(minApprovals) || minApprovals < 1) {
+    throw new Error("The multisig approval threshold is not available; try again");
+  }
+  return minApprovals;
 }

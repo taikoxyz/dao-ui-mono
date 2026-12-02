@@ -34,8 +34,11 @@ export async function getImplementation(publicClient: PublicClient, proxyAddress
       slot: slot as Hex,
     });
 
-    if (!res) continue;
-    return ("0x" + res.replace(/^0x000000000000000000000000/, "")) as Address;
+    // An unset slot reads as zero: try the next slot instead of stopping here.
+    if (!res || /^0x0*$/.test(res)) continue;
+    // A slot holding an address is left-padded with 12 zero bytes; anything else is not one.
+    if (!/^0x0{24}[0-9a-fA-F]{40}$/.test(res)) continue;
+    return ("0x" + res.slice(26)) as Address;
   }
   throw new Error("The contract does not appear to be a proxy");
 }

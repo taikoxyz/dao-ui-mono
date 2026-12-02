@@ -3,7 +3,7 @@ import { formatHexString } from "@/utils/evm";
 import Link from "next/link";
 import { formatEther } from "viem";
 import type { DecodedNode, DecodedParam } from "@/utils/decoding/types";
-import { childNumber, friendlySignature, leadParts, contractLabel, chainLabel } from "./actionNode.helpers";
+import { childNumber, friendlySignature, leadParts, contractLabel, chainLabel, worstTrust } from "./actionNode.helpers";
 import { EncodedView } from "./encodedView";
 import { TrustBadge } from "./trustBadge";
 import { CopyButton } from "@/components/copy/copyButton";
@@ -132,6 +132,23 @@ const InputsPanel: React.FC<{ node: DecodedNode }> = ({ node }) => {
   );
 };
 
+const TRUNCATION_REASON: Record<NonNullable<DecodedNode["truncated"]>, string> = {
+  depth: "it is nested deeper than the decoder follows",
+  budget: "it contains more calls than the decoder expands",
+  cycle: "a call repeats inside its own batch",
+};
+
+/** Loud, unmissable warning that some calls in this subtree were never decoded or shown. */
+const TruncationNotice: React.FC<{ node: DecodedNode }> = ({ node }) => {
+  if (!node.truncated) return null;
+  return (
+    <p className="mb-2 rounded-md border border-critical-200 bg-critical-50 px-2 py-1.5 text-xs font-semibold text-critical-800">
+      ⚠ Not every call in this batch is shown: {TRUNCATION_REASON[node.truncated]}. {node.children.length} call(s)
+      decoded. Review the raw calldata before approving.
+    </p>
+  );
+};
+
 /** Title line for a row: the recognized summary, else the humanized function name, else a fallback. */
 function rowTitle(node: DecodedNode): string {
   const lead = leadParts(node);
@@ -169,7 +186,9 @@ const ActionRow: React.FC<{ node: DecodedNode; number: string }> = ({ node, numb
             </span>
           </span>
           <span className="flex shrink-0 flex-wrap justify-end gap-1 pt-0.5">
-            <TrustBadge trust={node.trust} />
+            {/* Worst trust across the subtree: a truncated or partly-unverified wrapper must
+                not show a green badge while its warning sits in the collapsed Inputs. */}
+            <TrustBadge trust={worstTrust(node)} />
             {chain && (
               <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-semibold text-primary-700">↗ {chain}</span>
             )}
@@ -179,6 +198,12 @@ const ActionRow: React.FC<{ node: DecodedNode; number: string }> = ({ node, numb
           <InputsPanel node={node} />
         </div>
       </details>
+      {/* Outside <details> so the warning is visible without expanding the row. */}
+      {node.truncated && (
+        <div className="ml-[42px]">
+          <TruncationNotice node={node} />
+        </div>
+      )}
       {node.children.length > 0 && (
         <div className="ml-3 border-l-2 border-l-primary-100 pl-3">
           {node.children.map((c, i) => (
@@ -206,6 +231,22 @@ export const ActionNodeBody: React.FC<{ node: DecodedNode }> = ({ node }) => {
           {label && <span className="font-semibold text-neutral-700">{label} </span>}
           <span className="font-mono">{formatHexString(node.to)}</span>
         </p>
+        <TruncationNotice node={node} />
+        {node.value > 0n && (
+          <p className="px-1 pb-2 text-sm font-semibold text-neutral-700">
+            Sends {formatEther(node.value)} {PUB_CHAIN.nativeCurrency.symbol} with this call
+          </p>
+        )}
+        {/* The wrapper's own parameters (e.g. bridge fee, gas limit, owners) and raw calldata
+            must stay inspectable even though its payload is shown as the rows below. */}
+        <details className="mb-2 px-1">
+          <summary className="cursor-pointer list-none text-xs font-semibold text-primary-500">
+            ▸ Wrapper call inputs and raw calldata
+          </summary>
+          <div className="mt-2">
+            <InputsPanel node={node} />
+          </div>
+        </details>
         {node.children.map((c, i) => (
           <ActionRow key={i} node={c} number={childNumber("", i)} />
         ))}
@@ -214,5 +255,10 @@ export const ActionNodeBody: React.FC<{ node: DecodedNode }> = ({ node }) => {
   }
   // Single leaf action: the accordion header already shows its title + contract,
   // so the body is just the typed inputs (no duplicate title line).
-  return <InputsPanel node={node} />;
+  return (
+    <>
+      <TruncationNotice node={node} />
+      <InputsPanel node={node} />
+    </>
+  );
 };

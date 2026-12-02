@@ -13,6 +13,7 @@ import { UseDerivedWalletProvider } from "../hooks/useDerivedWallet";
 import { OdsModulesProvider } from "@aragon/ods";
 import { customModulesCopy, odsCoreProviderValues } from "@/components/ods-customizations";
 import { WalletChainPolicyProvider } from "./WalletChainPolicy";
+import { shouldPersistQuery } from "@/utils/queryPersistence";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -61,7 +62,14 @@ export function RootContextProvider({ children }: { children: ReactNode }) {
         coreProviderValues={odsCoreProviderValues}
         values={{ copy: customModulesCopy }}
       >
-        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, buster: PERSIST_CACHE_BUSTER }}>
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={{
+            persister,
+            buster: PERSIST_CACHE_BUSTER,
+            dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
+          }}
+        >
           <AlertProvider>
             <WalletChainPolicyProvider>
               <UseDerivedWalletProvider>{children}</UseDerivedWalletProvider>

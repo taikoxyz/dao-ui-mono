@@ -20,7 +20,9 @@ export const uupsUpgrade: Unwrapper = {
     const children: RawCall[] = [];
     if (node.selector === UPGRADE_TO_AND_CALL && newImpl) {
       const inner = node.params[1]?.value as Hex | undefined;
-      if (inner && inner !== "0x") children.push({ to: getAddress(newImpl), value: 0n, data: inner });
+      // upgradeToAndCall forwards msg.value into the initializer, on the proxy's own chain.
+      if (inner && inner !== "0x")
+        children.push({ to: getAddress(newImpl), value: node.value, data: inner, chainId: node.chainId });
     }
     return { summary, children };
   },

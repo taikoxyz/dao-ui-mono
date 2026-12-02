@@ -4,13 +4,13 @@ import { useProposal } from "./useProposal";
 import { useUserCanApprove } from "@/plugins/emergency-multisig/hooks/useUserCanApprove";
 import { EmergencyMultisigPluginAbi } from "@/plugins/emergency-multisig/artifacts/EmergencyMultisigPlugin";
 import { useAlerts, AlertContextProps } from "@/context/Alerts";
-import { PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { useProposalApprovals } from "./useProposalApprovals";
 import { useRouter } from "next/router";
 
 export function useProposalApprove(proposalId: string) {
   const { push } = useRouter();
-  const { proposal, status: proposalFetchStatus, refetch: refetchProposal } = useProposal(proposalId, true);
+  const { proposal, integrity, status: proposalFetchStatus, refetch: refetchProposal } = useProposal(proposalId, true);
   const { data: approvals, refetch: refetchApprovals } = useProposalApprovals(
     proposalId,
     proposal?.parameters.snapshotBlock
@@ -23,7 +23,10 @@ export function useProposalApprove(proposalId: string) {
     error: approveError,
     status: approveStatus,
   } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash: approveTxHash });
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    hash: approveTxHash,
+    chainId: PUB_CHAIN.id,
+  });
   const {
     canApprove,
     isFetching: canApproveFetching,
@@ -86,16 +89,28 @@ export function useProposalApprove(proposalId: string) {
   ]);
 
   const approveProposal = () => {
+    // Never approve a payload that was not checked against the onchain commitments:
+    // approval is by proposalId, so a decoy payload would approve the committed actions.
+    if (integrity.status !== "verified") {
+      addAlert("Cannot approve this proposal", {
+        type: "error",
+        description: "The decrypted proposal could not be matched to what was committed onchain",
+      });
+      return;
+    }
     approveWrite({
       abi: EmergencyMultisigPluginAbi,
       address: PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS,
       functionName: "approve",
       args: [BigInt(proposalId)],
+      // The commitments were read and verified on PUB_CHAIN; never approve on another chain.
+      chainId: PUB_CHAIN.id,
     });
   };
 
   return {
     proposal,
+    integrity,
     proposalFetchStatus,
     approvals,
     // tri-state: undefined = eligibility never determined; do not collapse to false

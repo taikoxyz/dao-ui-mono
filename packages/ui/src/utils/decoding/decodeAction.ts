@@ -2,6 +2,7 @@ import { slice, size, toFunctionSelector, toFunctionSignature, decodeFunctionDat
 import type { DecodeCtx, DecodedNode, RawCall } from "./types";
 import { matchUnwrapper } from "./unwrappers";
 import { buildParams } from "./params";
+import { isPinnedProtocolContract } from "./knownContracts";
 
 // Default ceiling on the total number of decoded sub-nodes per tree. Each node
 // drives an RPC + Etherscan fetch, so this is a real network-fan-out bound, kept
@@ -57,11 +58,16 @@ export async function decodeAction(call: RawCall, ctx: DecodeCtx): Promise<Decod
     // loadAbi threw — a transient failure, not a clean unknown: flag refetchable.
     resolution = { abi: [], trust: "unknown" as const, isProxy: false, implementation: null, retryable: true };
   }
-  node.trust = resolution.trust;
   node.isProxy = resolution.isProxy;
   node.implementation = resolution.implementation;
   node.name = resolution.name;
   node.proxyName = resolution.proxyName;
+  // A verified implementation does not make the called contract verified: anything can write a
+  // well-known verified address into its EIP-1967 slot. Without a verified proxy, keep the node
+  // below "verified" unless its identity is pinned by address (checked-in protocol contracts).
+  // A pinned contract is not labelled "Unverified proxy" either, so label and badge agree.
+  node.proxyUnverified = !!resolution.proxyUnverified && !isPinnedProtocolContract(node);
+  node.trust = resolution.trust === "verified" && node.proxyUnverified ? "bytecode" : resolution.trust;
   node.retryable = resolution.retryable;
 
   const fnAbi: AbiFunction | undefined = resolution.abi.find(
@@ -106,7 +112,8 @@ export async function decodeAction(call: RawCall, ctx: DecodeCtx): Promise<Decod
             node.truncated = "budget";
             break;
           }
-          const key = `${child.to}:${child.data}`.toLowerCase();
+          const childChainId = child.chainId ?? node.chainId;
+          const key = `${childChainId}:${child.to}:${child.value}:${child.data}`.toLowerCase();
           if (ctx.seen.has(key)) {
             node.truncated = "cycle";
             continue;
@@ -114,6 +121,8 @@ export async function decodeAction(call: RawCall, ctx: DecodeCtx): Promise<Decod
           nodeCount.value += 1;
           const childCtx = {
             ...ctx,
+            // A call nested in a call executes on the same chain unless an envelope routed it elsewhere.
+            chainId: node.chainId,
             depth: ctx.depth + 1,
             seen: new Set(ctx.seen).add(key),
             maxNodes,

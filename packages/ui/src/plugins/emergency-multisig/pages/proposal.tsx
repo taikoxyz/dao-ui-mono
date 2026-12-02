@@ -18,6 +18,7 @@ import { CardEmptyState } from "@aragon/ods";
 import { useGqlProposalSingle } from "@/utils/gql/hooks/useGetGqlProposalSingle";
 import { equalAddresses } from "@/utils/evm";
 import { ProposalL2Execution } from "@/components/l2Execution/ProposalL2Execution";
+import { IntegrityNotice } from "@/plugins/emergency-multisig/components/proposal/integrityNotice";
 
 export default function ProposalDetail({ id: proposalId }: { id: string }) {
   const { isConnected, address } = useAccount();
@@ -26,6 +27,7 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
 
   const {
     proposal,
+    integrity,
     proposalFetchStatus,
     canApprove,
     canApproveFetching,
@@ -73,6 +75,11 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
     return "pending";
   };
 
+  // Only a payload that matches its onchain commitments may be shown as the proposal's content:
+  // while checking, when undecryptable, or on a mismatch, the decrypted fields stay hidden.
+  const isVerified = integrity.status === "verified";
+  const isMismatch = integrity.status === "mismatch";
+
   if (!proposal || showProposalLoading) {
     return (
       <section className="flex min-h-[60vh] w-full flex-col items-center justify-center gap-y-4">
@@ -84,7 +91,14 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
 
   return (
     <section className="flex w-screen min-w-full max-w-full flex-col items-center">
-      <ProposalHeader proposalId={proposalId} proposal={proposal} />
+      <ProposalHeader
+        proposalId={proposalId}
+        proposal={
+          isVerified
+            ? proposal
+            : { ...proposal, title: isMismatch ? "Unverified emergency proposal" : "Emergency proposal", summary: "" }
+        }
+      />
 
       <If condition={!isConnected}>
         <Then>
@@ -121,7 +135,8 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
           <div className="mx-auto w-full max-w-screen-xl px-4 py-6 md:px-16 md:pb-20 md:pt-10">
             <div className="flex w-full flex-col gap-x-12 gap-y-6 md:flex-row">
               <div className="flex flex-col gap-y-6 md:w-[63%] md:shrink-0">
-                <BodySection body={proposal.description ?? "No description was provided"} />
+                <IntegrityNotice integrity={integrity} />
+                {isVerified && <BodySection body={proposal.description ?? "No description was provided"} />}
 
                 {/* Emergency Security Council Approval Stage */}
                 <div className="flex flex-col gap-4">
@@ -140,7 +155,7 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
                     approvals={proposal?.approvals ?? 0}
                     requiredApprovals={proposal?.parameters.minApprovals ?? 0}
                     votes={approvalVotes}
-                    canApprove={canApprove}
+                    canApprove={isVerified ? canApprove : false}
                     canApproveFetching={canApproveFetching}
                     canApproveError={!!canApproveError}
                     onRetryCanApprove={refetchCanApprove}
@@ -157,19 +172,28 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
                     snapshotBlock={Number(proposal?.parameters.snapshotBlock)}
                   />
                 </div>
-                <ProposalL2Execution
-                  actions={proposal.actions}
-                  executed={proposal.executed}
-                  executorTxHash={gqlProposal?.executor?.txHash}
-                  executionBlockNumber={gqlProposal?.executionBlockNumber}
-                />
-                <ProposalActions
-                  actions={proposal.actions}
-                  emptyListDescription="Either the proposal has no actions or they cannot be decrypted by your account"
-                />
+                {isVerified && (
+                  <>
+                    <ProposalL2Execution
+                      actions={proposal.actions}
+                      executed={proposal.executed}
+                      executorTxHash={gqlProposal?.executor?.txHash}
+                      executionBlockNumber={gqlProposal?.executionBlockNumber}
+                    />
+                    <ProposalActions
+                      actions={proposal.actions}
+                      confidential={true}
+                      emptyListDescription="Either the proposal has no actions or they cannot be decrypted by your account"
+                    />
+                  </>
+                )}
               </div>
               <div className="flex flex-col gap-y-6 md:w-[33%]">
-                <CardResources gqlProposal={gqlProposal} resources={proposal.resources} title="Resources" />
+                <CardResources
+                  gqlProposal={gqlProposal}
+                  resources={isVerified ? proposal.resources : []}
+                  title="Resources"
+                />
               </div>
             </div>
           </div>

@@ -5,6 +5,7 @@ import { PUB_CHAIN } from "@/constants";
 import type { RawAction } from "@/utils/types";
 import type { AbiResolution, DecodedNode } from "@/utils/decoding/types";
 import { decodeAction } from "@/utils/decoding/decodeAction";
+import { NO_PERSIST_META } from "@/utils/queryPersistence";
 import {
   fetchAbiResolution,
   loadVerifiedAbiFrom,
@@ -21,7 +22,10 @@ const CLEAN_TREE_STALE = DAY * 7;
 const CLEAN_ABI_STALE = DAY * 30;
 const TOKEN_STALE = DAY * 30;
 
-export function useActionTree(action: RawAction): { node: DecodedNode | null; isLoading: boolean; isError: boolean } {
+export function useActionTree(
+  action: RawAction,
+  options: { confidential?: boolean } = {}
+): { node: DecodedNode | null; isLoading: boolean; isError: boolean } {
   const publicClient = usePublicClient({ chainId: PUB_CHAIN.id });
   const queryClient = useQueryClient();
 
@@ -34,6 +38,8 @@ export function useActionTree(action: RawAction): { node: DecodedNode | null; is
       action.value?.toString() ?? "0",
     ],
     enabled: !!publicClient,
+    // Decrypted emergency actions must not be written to persistent storage.
+    meta: options.confidential ? NO_PERSIST_META : undefined,
     // A transiently-degraded tree (a fetch threw somewhere in the subtree) is
     // marked stale so the next mount refetches; a clean result stays cached 7d.
     staleTime: (query) => (query.state.data?.retryable ? 0 : CLEAN_TREE_STALE),

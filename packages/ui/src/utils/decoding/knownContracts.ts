@@ -9,6 +9,7 @@ import {
   TAIKO_L2_BRIDGE_ADDRESS,
   TAIKO_L2_SIGNAL_SERVICE_ADDRESS,
   TAIKO_L2_CHAIN_ID,
+  PUB_CHAIN,
 } from "@/constants";
 
 /**
@@ -42,6 +43,28 @@ const EXECUTOR_ADDRESSES = lowerSet([PUB_DAO_ADDRESS, TAIKO_DAO_CONTROLLER_ADDRE
 // L2 DelegateController — the L1-DAO-driven owner of L2 protocol contracts. Always
 // present (hardcoded), so no unconfigured-env fallback is needed here.
 const DELEGATE_ADDRESSES = lowerSet([DELEGATE_CONTROLLER_ADDRESS]);
+
+/**
+ * True if `node` is one of the checked-in protocol contracts whose identity is pinned by
+ * address on its own chain. Unlike isKnownExecutor, an unconfigured
+ * executor set does NOT match everything here.
+ */
+export function isPinnedProtocolContract(node: Pick<DecodedNode, "to" | "chainId">): boolean {
+  // Bound to (chain, address): the same address on another chain may be anything.
+  return PINNED_BY_CHAIN.get(node.chainId)?.has(node.to.toLowerCase()) ?? false;
+}
+
+// Trust exceptions keyed by the chain each contract actually lives on.
+const PINNED_BY_CHAIN = new Map<number, Set<string>>([
+  [
+    PUB_CHAIN.id,
+    lowerSet([PUB_TAIKO_BRIDGE_ADDRESS, L1_SIGNAL_SERVICE_ADDRESS, PUB_DAO_ADDRESS, TAIKO_DAO_CONTROLLER_ADDRESS]),
+  ],
+  [
+    TAIKO_L2_CHAIN_ID,
+    lowerSet([TAIKO_L2_BRIDGE_ADDRESS, TAIKO_L2_SIGNAL_SERVICE_ADDRESS, DELEGATE_CONTROLLER_ADDRESS]),
+  ],
+]);
 
 /** True if `address` is a known Taiko bridge / signal-service contract. Set is always non-empty. */
 export function isKnownBridge(address: Address): boolean {

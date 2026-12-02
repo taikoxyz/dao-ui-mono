@@ -44,4 +44,19 @@ describe("uups-upgrade unwrapper", () => {
     expect(uupsUpgrade.match(node({ signature: "upgradeToken(address)" }))).toBe(false);
     expect(uupsUpgrade.match(node({ signature: null }))).toBe(false);
   });
+
+  it("forwards msg.value and the proxy's chain to upgradeToAndCall's initializer", async () => {
+    const n = node({
+      value: 5n,
+      chainId: 167000,
+      selector: "0x4f1ef286", functionName: "upgradeToAndCall", signature: "upgradeToAndCall(address,bytes)",
+      params: [
+        { name: "newImplementation", type: "address", value: NEW_IMPL },
+        { name: "data", type: "bytes", value: "0x8456cb59" },
+      ],
+    });
+    const { children } = await uupsUpgrade.apply(n, ctx);
+    expect(children[0].value).toBe(5n);
+    expect(children[0].chainId).toBe(167000);
+  });
 });

@@ -1,8 +1,19 @@
-import { PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { EmergencyMultisigPluginAbi } from "../artifacts/EmergencyMultisigPlugin";
 import { useQuery } from "@tanstack/react-query";
 import { readContract, Config } from "@wagmi/core";
 import { useConfig } from "wagmi";
+
+/** Reads the emergency multisig settings from PUB_CHAIN, bypassing any cache. */
+export function readMultisigSettings(config: Config) {
+  return readContract(config, {
+    abi: EmergencyMultisigPluginAbi,
+    address: PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS,
+    functionName: "multisigSettings",
+    args: [],
+    chainId: PUB_CHAIN.id,
+  });
+}
 
 export function useMultisigSettings() {
   const config = useConfig() as Config;
@@ -13,15 +24,8 @@ export function useMultisigSettings() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["emergency-multisig-settings", PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS],
-    queryFn: () => {
-      return readContract(config, {
-        abi: EmergencyMultisigPluginAbi,
-        address: PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS,
-        functionName: "multisigSettings",
-        args: [],
-      });
-    },
+    queryKey: ["emergency-multisig-settings", PUB_CHAIN.id, PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS],
+    queryFn: () => readMultisigSettings(config),
     retry: true,
     refetchOnMount: false,
     refetchOnReconnect: false,
