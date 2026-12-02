@@ -24,6 +24,9 @@ const TRUST_RANK: Record<TrustLevel, number> = {
  * can't masquerade as verified until the row is expanded.
  */
 export function worstTrust(node: DecodedNode): TrustLevel {
+  // A truncated node has calls that were never decoded, so nothing below it can be
+  // vouched for: it must never fold up to "verified".
+  if (node.truncated) return "unknown";
   let worst = node.trust;
   for (const child of node.children) {
     const childWorst = worstTrust(child);
@@ -74,8 +77,10 @@ export function leadParts(node: DecodedNode): Lead {
  *  - identical names         → the single name
  *  - neither                 → null (caller renders hex only)
  */
-export function contractLabel(node: Pick<DecodedNode, "name" | "proxyName">): string | null {
-  const { name, proxyName } = node;
+export function contractLabel(node: Pick<DecodedNode, "name" | "proxyName" | "proxyUnverified">): string | null {
+  const { name, proxyName, proxyUnverified } = node;
+  // Never present an unverified proxy under its implementation's verified name alone.
+  if (proxyUnverified) return name ? `Unverified proxy → ${name}` : "Unverified proxy";
   if (name && proxyName && name !== proxyName) return `${proxyName} → ${name}`;
   return name ?? proxyName ?? null;
 }

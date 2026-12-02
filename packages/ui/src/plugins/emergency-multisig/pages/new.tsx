@@ -12,6 +12,7 @@ import { downloadAsFile } from "@/utils/download-as-file";
 import { encodeActionsAsJson } from "@/utils/json-actions";
 import { EncryptionPlaceholderOrChildren } from "../components/encryption-check-or-children";
 import { useEncryptionAccounts } from "@/plugins/security-council/hooks/useEncryptionAccounts";
+import { recipientPublicKeys } from "@/utils/encryption/recipients";
 
 export default function Create() {
   const [addActionType, setAddActionType] = useState<NewActionType>("");
@@ -66,13 +67,8 @@ export default function Create() {
     setResources([].concat(resources as any));
   };
 
-  let signersWithPubKey = 0;
-  for (const recipient of encryptionRecipients ?? []) {
-    const account = encryptionAccounts?.find((a) => a.owner === recipient || a.appointedAgent === recipient);
-    if (!account) continue;
-
-    signersWithPubKey++;
-  }
+  // Same rule as encryption: case-insensitive address match and no zero (unregistered) keys.
+  const signersWithPubKey = recipientPublicKeys(encryptionRecipients ?? [], encryptionAccounts ?? []).length;
 
   const exportAsJson = () => {
     if (!actions.length) return;

@@ -40,6 +40,11 @@ describe("chainLabel", () => {
 });
 
 describe("contractLabel", () => {
+  it("labels an unverified proxy instead of borrowing its implementation's name", () => {
+    expect(contractLabel({ name: "TaikoL1", proxyUnverified: true })).toBe("Unverified proxy → TaikoL1");
+    expect(contractLabel({ proxyUnverified: true })).toBe("Unverified proxy");
+  });
+
   it("returns the name when there is no proxy name", () => {
     expect(contractLabel({ name: "TaikoL1" })).toBe("TaikoL1");
   });
@@ -99,6 +104,19 @@ describe("friendlySignature", () => {
 });
 
 describe("worstTrust", () => {
+  it("never reports a truncated subtree as verified", () => {
+    for (const truncated of ["depth", "budget", "cycle"] as const) {
+      const node = makeNode({ trust: "verified", truncated, children: [makeNode({ trust: "verified" })] });
+      expect(worstTrust(node)).toBe("unknown");
+    }
+    // ...even when the truncated node is nested below verified parents.
+    const nested = makeNode({
+      trust: "verified",
+      children: [makeNode({ trust: "verified", truncated: "budget", children: [] })],
+    });
+    expect(worstTrust(nested)).toBe("unknown");
+  });
+
   it("returns the node's own trust for a leaf", () => {
     expect(worstTrust(makeNode({ trust: "bytecode" }))).toBe("bytecode");
   });

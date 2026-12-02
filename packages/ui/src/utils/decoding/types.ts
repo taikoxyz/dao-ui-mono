@@ -31,6 +31,11 @@ export type DecodedNode = {
   name?: string;
   /** Verified name of the proxy contract itself, when the target is a proxy. */
   proxyName?: string;
+  /**
+   * The call target is a proxy whose OWN source is not verified. Its implementation may be
+   * verified, but that says nothing about the contract actually being called, so trust is capped.
+   */
+  proxyUnverified?: boolean;
   summary: string | null;
   children: DecodedNode[];
   error?: string;
@@ -55,6 +60,8 @@ export type AbiResolution = {
   name?: string;
   /** Verified name of the proxy contract itself, when `isProxy`. */
   proxyName?: string;
+  /** See DecodedNode.proxyUnverified. */
+  proxyUnverified?: boolean;
   /**
    * True when the empty/degraded result came from a fetch that THREW (network/RPC/
    * Etherscan outage) rather than a clean unverified/non-contract answer. Lets the

@@ -21,6 +21,7 @@ export function useProposalExecute(proposalId: string) {
   const {
     rawPrivateData: { privateRawMetadata },
     proposal,
+    integrity,
   } = useProposal(proposalId);
 
   const {
@@ -54,6 +55,13 @@ export function useProposalExecute(proposalId: string) {
     }
     if (!canExecute) return;
     if (!privateRawMetadata || !proposal?.actions) return;
+    if (integrity.status !== "verified") {
+      addAlert("Cannot execute this proposal", {
+        type: "error",
+        description: "The decrypted proposal could not be matched to what was committed onchain",
+      });
+      return;
+    }
 
     setIsExecuting(true);
 
@@ -138,6 +146,7 @@ export function useProposalExecute(proposalId: string) {
       !isCanVoteLoading &&
       !isConfirmed &&
       !!canExecute &&
+      integrity.status === "verified" &&
       !!privateRawMetadata &&
       !!proposal?.actions,
     isConfirming: isExecuting || isConfirming,

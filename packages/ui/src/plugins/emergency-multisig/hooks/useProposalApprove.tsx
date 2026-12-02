@@ -10,7 +10,7 @@ import { useRouter } from "next/router";
 
 export function useProposalApprove(proposalId: string) {
   const { push } = useRouter();
-  const { proposal, status: proposalFetchStatus, refetch: refetchProposal } = useProposal(proposalId, true);
+  const { proposal, integrity, status: proposalFetchStatus, refetch: refetchProposal } = useProposal(proposalId, true);
   const { data: approvals, refetch: refetchApprovals } = useProposalApprovals(
     proposalId,
     proposal?.parameters.snapshotBlock
@@ -86,6 +86,15 @@ export function useProposalApprove(proposalId: string) {
   ]);
 
   const approveProposal = () => {
+    // Never approve a payload that was not checked against the onchain commitments:
+    // approval is by proposalId, so a decoy payload would approve the committed actions.
+    if (integrity.status !== "verified") {
+      addAlert("Cannot approve this proposal", {
+        type: "error",
+        description: "The decrypted proposal could not be matched to what was committed onchain",
+      });
+      return;
+    }
     approveWrite({
       abi: EmergencyMultisigPluginAbi,
       address: PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS,
@@ -96,6 +105,7 @@ export function useProposalApprove(proposalId: string) {
 
   return {
     proposal,
+    integrity,
     proposalFetchStatus,
     approvals,
     // tri-state: undefined = eligibility never determined; do not collapse to false

@@ -43,6 +43,16 @@ const EXECUTOR_ADDRESSES = lowerSet([PUB_DAO_ADDRESS, TAIKO_DAO_CONTROLLER_ADDRE
 // present (hardcoded), so no unconfigured-env fallback is needed here.
 const DELEGATE_ADDRESSES = lowerSet([DELEGATE_CONTROLLER_ADDRESS]);
 
+/**
+ * True if `node` is one of the checked-in protocol contracts whose identity is pinned by
+ * address (and chain, for the DelegateController). Unlike isKnownExecutor, an unconfigured
+ * executor set does NOT match everything here.
+ */
+export function isPinnedProtocolContract(node: Pick<DecodedNode, "to" | "chainId">): boolean {
+  const to = node.to.toLowerCase();
+  return BRIDGE_ADDRESSES.has(to) || EXECUTOR_ADDRESSES.has(to) || isKnownDelegateController(node);
+}
+
 /** True if `address` is a known Taiko bridge / signal-service contract. Set is always non-empty. */
 export function isKnownBridge(address: Address): boolean {
   return BRIDGE_ADDRESSES.has(address.toLowerCase());

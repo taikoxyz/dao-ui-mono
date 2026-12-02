@@ -69,14 +69,16 @@ export async function loadVerifiedViaRpc(
     const isProxy = !!implementation;
     const result = await etherscanLoader(chainId).getContract(target);
     if (!result.ok) return { ...empty, isProxy, implementation };
-    const proxyName = isProxy ? ((await verifiedName(address, chainId)) ?? undefined) : undefined;
+    const proxy = isProxy ? await proxyIdentity(address, chainId) : null;
     return {
       abi: toFunctionItems(result.abi as any[]),
       trust: "verified",
       isProxy,
       implementation,
       name: result.name || undefined,
-      proxyName,
+      proxyName: proxy?.name,
+      proxyUnverified: proxy ? !proxy.name : undefined,
+      retryable: proxy?.failed || undefined,
     };
   } catch {
     // A fetch/RPC actually threw (outage) — degraded, but transient: refetchable.
@@ -110,15 +112,22 @@ export async function loadVerifiedAbiFrom(chainId: number, address: Address): Pr
   }
 }
 
-/** Verified contract name for an address via Etherscan, or null if unverified/unavailable. */
-async function verifiedName(address: Address, chainId: number = PUB_CHAIN.id): Promise<string | null> {
+/**
+ * The proxy contract's own verified identity. `name` is undefined when the proxy itself is not
+ * verified; `failed` is set when Etherscan could not be reached (treated as unverified, retryable).
+ */
+async function proxyIdentity(
+  address: Address,
+  chainId: number = PUB_CHAIN.id,
+): Promise<{ name?: string; failed: boolean }> {
   try {
     const result = await etherscanLoader(chainId).getContract(address);
-    return result.ok && result.name ? result.name : null;
+    return { name: result.ok && result.name ? result.name : undefined, failed: false };
   } catch {
-    return null;
+    return { name: undefined, failed: true };
   }
 }
+
 
 export async function resolveImplementation(publicClient: PublicClient, address: Address): Promise<Address | null> {
   try {
@@ -171,8 +180,17 @@ export async function loadAbiWith(publicClient: PublicClient, address: Address):
     // Name only from a verified source; never surface a guessed name.
     const name = trust === "verified" && loaded.contractResult?.ok ? (loaded.contractResult.name || undefined) : undefined;
     // For a proxy, also resolve the proxy contract's own verified name (one extra call).
-    const proxyName = isProxy ? ((await verifiedName(address)) ?? undefined) : undefined;
-    return { abi, trust, isProxy, implementation, name, proxyName };
+    const proxy = isProxy ? await proxyIdentity(address) : null;
+    return {
+      abi,
+      trust,
+      isProxy,
+      implementation,
+      name,
+      proxyName: proxy?.name,
+      proxyUnverified: proxy ? !proxy.name : undefined,
+      retryable: proxy?.failed || undefined,
+    };
   } catch (err) {
     console.warn(`abiResolver: whatsabi autoload failed for ${target}`, err);
     // autoload threw (RPC/Etherscan outage) — degraded, but transient: refetchable.

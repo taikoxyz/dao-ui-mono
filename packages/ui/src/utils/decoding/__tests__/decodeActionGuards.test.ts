@@ -52,7 +52,9 @@ describe("decodeAction recursion / breadth guards", () => {
     // key pre-seeded into `seen` to simulate the call reappearing in its own subtree.
     const clean = await decodeAction({ to: CONTROLLER, value: 0n, data: P33_DATA }, ctx());
     const child = clean.children[0];
-    const key = `${child.to}:${child.data}`.toLowerCase();
+    // Seen-keys bind chain + value too, so the same calldata on another chain or
+    // carrying different ETH is not mistaken for a cycle.
+    const key = `${child.chainId}:${child.to}:${child.value}:${child.data}`.toLowerCase();
 
     const node = await decodeAction({ to: CONTROLLER, value: 0n, data: P33_DATA }, ctx({ seen: new Set([key]) }));
     expect(node.truncated).toBe("cycle");
