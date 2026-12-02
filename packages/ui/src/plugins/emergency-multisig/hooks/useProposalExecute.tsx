@@ -41,7 +41,10 @@ export function useProposalExecute(proposalId: string) {
     error: executingError,
     status: executingStatus,
   } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash: executeTxHash });
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    hash: executeTxHash,
+    chainId: PUB_CHAIN.id,
+  });
 
   const executeProposal = () => {
     let actualMetadataUri: string;

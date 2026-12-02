@@ -24,7 +24,7 @@ export function useMultisigSettings() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["emergency-multisig-settings", PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS],
+    queryKey: ["emergency-multisig-settings", PUB_CHAIN.id, PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS],
     queryFn: () => readMultisigSettings(config),
     retry: true,
     refetchOnMount: false,

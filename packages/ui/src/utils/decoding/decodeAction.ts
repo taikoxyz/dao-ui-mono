@@ -62,14 +62,12 @@ export async function decodeAction(call: RawCall, ctx: DecodeCtx): Promise<Decod
   node.implementation = resolution.implementation;
   node.name = resolution.name;
   node.proxyName = resolution.proxyName;
-  node.proxyUnverified = resolution.proxyUnverified;
   // A verified implementation does not make the called contract verified: anything can write a
   // well-known verified address into its EIP-1967 slot. Without a verified proxy, keep the node
   // below "verified" unless its identity is pinned by address (checked-in protocol contracts).
-  node.trust =
-    resolution.trust === "verified" && resolution.proxyUnverified && !isPinnedProtocolContract(node)
-      ? "bytecode"
-      : resolution.trust;
+  // A pinned contract is not labelled "Unverified proxy" either, so label and badge agree.
+  node.proxyUnverified = !!resolution.proxyUnverified && !isPinnedProtocolContract(node);
+  node.trust = resolution.trust === "verified" && node.proxyUnverified ? "bytecode" : resolution.trust;
   node.retryable = resolution.retryable;
 
   const fnAbi: AbiFunction | undefined = resolution.abi.find(

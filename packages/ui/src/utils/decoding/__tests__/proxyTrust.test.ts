@@ -51,6 +51,8 @@ describe("proxy trust", () => {
       ctxWith(proxyWithVerifiedImpl(true), TAIKO_L2_CHAIN_ID)
     );
     expect(node.trust).toBe("verified");
+    // Not labelled "Unverified proxy" next to a verified badge.
+    expect(node.proxyUnverified).toBe(false);
   });
 
   it("does not pin a protocol address on a different chain", async () => {

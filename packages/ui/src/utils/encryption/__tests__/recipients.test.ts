@@ -25,6 +25,20 @@ describe("recipientPublicKeys", () => {
     const keys = recipientPublicKeys([A, AGENT.toLowerCase() as Address], accounts);
     expect(keys).toEqual([goodKey]);
   });
+
+  it("rejects keys that are not 32 bytes", () => {
+    const accounts: EncryptionAccount[] = [
+      { owner: A, appointedAgent: ZERO_ADDRESS, publicKey: "0x1234" as Hex },
+      { owner: B, appointedAgent: ZERO_ADDRESS, publicKey: `0x${"ab".repeat(33)}` as Hex },
+    ];
+    expect(recipientPublicKeys([A, B], accounts)).toEqual([]);
+  });
+
+  it("counts a key shared by several recipients once", () => {
+    const key = toHex(generateKeyPair().publicKey);
+    const accounts: EncryptionAccount[] = [{ owner: A, appointedAgent: AGENT, publicKey: key }];
+    expect(recipientPublicKeys([A, AGENT], accounts)).toEqual([key]);
+  });
 });
 
 describe("encryptForRecipients", () => {
@@ -39,5 +53,14 @@ describe("encryptForRecipients", () => {
     expect(skipped).toEqual([lowOrder]);
     expect(encrypted).toHaveLength(1);
     expect(decryptBytes(encrypted[0], pair)).toEqual(symKey);
+  });
+
+  it("skips a non-zero low-order point", () => {
+    // Order-8 point on Curve25519: the shared secret would be all zeroes.
+    const lowOrder = "0xe0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800" as Hex;
+    const good = toHex(generateKeyPair().publicKey);
+    const { encrypted, skipped } = encryptForRecipients(new Uint8Array(32).fill(1), [lowOrder, good]);
+    expect(skipped).toEqual([lowOrder]);
+    expect(encrypted).toHaveLength(1);
   });
 });
