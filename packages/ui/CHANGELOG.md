@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.1](https://github.com/taikoxyz/dao-ui-mono/compare/dao-ui-v0.6.0...dao-ui-v0.6.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **dao-ui:** fail closed on malformed or missing proposal metadata ([#232](https://github.com/taikoxyz/dao-ui-mono/issues/232)) ([478ddea](https://github.com/taikoxyz/dao-ui-mono/commit/478ddead6498379f362c2d8cae1b2c9cab31fc2b))
+* **dao-ui:** measure the community veto against effective voting power ([#233](https://github.com/taikoxyz/dao-ui-mono/issues/233)) ([d1f440c](https://github.com/taikoxyz/dao-ui-mono/commit/d1f440ce9d2c09814afc3ba070fee5471c7b5422))
+
 ## [0.6.0](https://github.com/taikoxyz/dao-ui-mono/compare/dao-ui-v0.5.2...dao-ui-v0.6.0) (2026-12-21)
 
 
