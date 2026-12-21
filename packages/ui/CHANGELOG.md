@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.6.0](https://github.com/taikoxyz/dao-ui-mono/compare/dao-ui-v0.5.2...dao-ui-v0.6.0) (2026-12-21)
+
+
+### Features
+
+* **dao-ui:** add decimal precision to delegate voting power display ([#223](https://github.com/taikoxyz/dao-ui-mono/issues/223)) ([e56c639](https://github.com/taikoxyz/dao-ui-mono/commit/e56c63930f1df0bd6d69f54b7b16414754b02391))
+* **dao-ui:** show total voting power on the community veto card ([#227](https://github.com/taikoxyz/dao-ui-mono/issues/227)) ([ee6a96e](https://github.com/taikoxyz/dao-ui-mono/commit/ee6a96e23452f331a0d354d0fb4282096f003ff3))
+
+
+### Bug Fixes
+
+* **dao-ui:** resolve proposal execution address and fallback label correctly ([#222](https://github.com/taikoxyz/dao-ui-mono/issues/222)) ([beeac26](https://github.com/taikoxyz/dao-ui-mono/commit/beeac26f741f109344a9add29544ce2a9a3b6f80))
+* **dao-ui:** stop ProposalCard loading forever on undecryptable emergency proposals ([#226](https://github.com/taikoxyz/dao-ui-mono/issues/226)) ([1d2e7f7](https://github.com/taikoxyz/dao-ui-mono/commit/1d2e7f7e06a3206c0d099be426b9926a935fb6b5))
+* **dao-ui:** stop the approval alert loop while a transaction confirms ([#216](https://github.com/taikoxyz/dao-ui-mono/issues/216)) ([cb9ebd9](https://github.com/taikoxyz/dao-ui-mono/commit/cb9ebd90c14c7c62f7673b6b61f1a4d585137082))
+* **ui:** verify emergency proposals against onchain commitments ([#225](https://github.com/taikoxyz/dao-ui-mono/issues/225)) ([537a22b](https://github.com/taikoxyz/dao-ui-mono/commit/537a22b985f93dc578299ee729f3ce15ccfaecec))
+
 ## [0.5.2](https://github.com/taikoxyz/dao-ui-mono/compare/dao-ui-v0.5.1...dao-ui-v0.5.2) (2026-09-20)
 
 
