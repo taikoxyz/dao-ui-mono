@@ -160,6 +160,7 @@ describe("emergency ProposalCard", () => {
     await renderCard();
 
     expect(container.querySelector("h4")?.textContent).toBe("Unverified emergency proposal");
+    expect(container.textContent).toContain("could not be verified against its onchain commitments");
     expect(container.textContent).not.toContain("Your key cannot decrypt");
   });
 

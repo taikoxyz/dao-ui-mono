@@ -30,6 +30,15 @@ test("warns a member whose key the proposal was not encrypted for that it cannot
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("Your account cannot decrypt this proposal");
 });
 
+test("warns when verification fails without claiming a mismatch", () => {
+  act(() => root.render(<IntegrityNotice integrity={{ status: "mismatch", issues: ["check-failed"] }} />));
+
+  const alert = container.querySelector('[role="alert"]')?.textContent;
+  expect(alert).toContain("could not be verified against its onchain commitments");
+  expect(alert).not.toContain("does not match");
+  expect(alert).not.toContain("not what would execute");
+});
+
 test("asks a member who has not decrypted the proposal yet to wait for it", () => {
   act(() => root.render(<IntegrityNotice integrity={{ status: "loading" }} />));
 
