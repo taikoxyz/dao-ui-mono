@@ -30,6 +30,15 @@ export const IntegrityNotice: React.FC<{ integrity: ProposalIntegrity }> = ({ in
   if (integrity.status !== "mismatch") return null;
 
   const details = integrity.issues.map((issue) => COMMITMENT_ISSUE_TEXT[issue]).join(" ");
+  if (integrity.issues.includes("check-failed")) {
+    return (
+      <AlertCard
+        variant="critical"
+        message="Do not approve this proposal"
+        description={`${details} Approval and execution are disabled.`}
+      />
+    );
+  }
   return (
     <AlertCard
       variant="critical"

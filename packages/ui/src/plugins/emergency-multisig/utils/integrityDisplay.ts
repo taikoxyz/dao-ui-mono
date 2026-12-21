@@ -1,4 +1,5 @@
 import type { ProposalIntegrity } from "../hooks/useProposal";
+import { COMMITMENT_ISSUE_TEXT } from "./commitments";
 
 export const UNVERIFIED_TITLE = "Unverified emergency proposal";
 
@@ -16,7 +17,9 @@ export function listCardText(
     case "mismatch":
       return {
         title: UNVERIFIED_TITLE,
-        summary: "Does not match its onchain commitments. Do not approve. Open it for details.",
+        summary: integrity.issues.includes("check-failed")
+          ? `Do not approve. ${COMMITMENT_ISSUE_TEXT["check-failed"]}`
+          : "Does not match its onchain commitments. Do not approve. Open it for details.",
       };
     case "undecryptable":
       return {
