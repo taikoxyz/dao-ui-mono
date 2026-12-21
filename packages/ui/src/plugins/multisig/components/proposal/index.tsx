@@ -5,6 +5,7 @@ import { ProposalDataListItem } from "@aragon/ods";
 import { PleaseWaitSpinner } from "@/components/please-wait";
 import { useProposalStatus } from "../../hooks/useProposalVariantStatus";
 import { useAccount } from "wagmi";
+import { getProposalCardView } from "@/utils/proposalLoading";
 
 const DEFAULT_PROPOSAL_METADATA_TITLE = "(No proposal title)";
 const DEFAULT_PROPOSAL_METADATA_SUMMARY = "(The metadata of the proposal is not available)";
@@ -18,10 +19,10 @@ export default function ProposalCard(props: ProposalInputs) {
   const { proposal, proposalFetchStatus, approvals } = useProposalApprove(props.proposalId.toString());
 
   const proposalStatus = useProposalStatus(proposal!);
-  const showLoading = getShowProposalLoading(proposal, proposalFetchStatus);
+  const view = getProposalCardView(proposal, proposalFetchStatus);
   const hasApproved = approvals?.some((veto) => veto.approver === address);
 
-  if (!proposal && showLoading) {
+  if (view === "loading-proposal" || !proposal) {
     return (
       <section className="w-full">
         <Card className="p-6">
@@ -29,8 +30,7 @@ export default function ProposalCard(props: ProposalInputs) {
         </Card>
       </section>
     );
-  } else if (!proposal?.title && !proposal?.summary) {
-    // We have the proposal but no metadata yet
+  } else if (view === "loading-metadata") {
     return (
       <Link href={`/plugins/taiko-council/#/proposals/${props.proposalId}`} className="w-full">
         <Card className="p-6">
@@ -38,7 +38,7 @@ export default function ProposalCard(props: ProposalInputs) {
         </Card>
       </Link>
     );
-  } else if (proposalFetchStatus.metadataReady && !proposal?.title) {
+  } else if (view === "metadata-unavailable") {
     return (
       <Link href={`/plugins/taiko-council/#/proposals/${props.proposalId}`} className="w-full">
         <Card className="p-6">
@@ -74,15 +74,4 @@ export default function ProposalCard(props: ProposalInputs) {
       type={"approvalThreshold"}
     />
   );
-}
-
-function getShowProposalLoading(
-  proposal: ReturnType<typeof useProposalApprove>["proposal"],
-  status: ReturnType<typeof useProposalApprove>["proposalFetchStatus"]
-) {
-  if (!proposal || status.proposalLoading) return true;
-  else if (status.metadataLoading && !status.metadataError) return true;
-  else if (!proposal?.title && !status.metadataError) return true;
-
-  return false;
 }

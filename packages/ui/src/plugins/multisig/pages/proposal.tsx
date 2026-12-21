@@ -1,4 +1,3 @@
-import { type useProposal } from "@/plugins/multisig/hooks/useProposal";
 import ProposalHeader from "@/plugins/multisig/components/proposal/header";
 import { Spinner } from "@aragon/ods";
 import { useProposalApprove } from "@/plugins/multisig/hooks/useProposalApprove";
@@ -21,6 +20,7 @@ import {
   useAccountEncryptionStatus,
 } from "@/plugins/security-council/hooks/useAccountEncryptionStatus";
 import { ProposalL2Execution } from "@/components/l2Execution/ProposalL2Execution";
+import { isProposalPageLoading } from "@/utils/proposalLoading";
 
 export default function ProposalDetail({ id: proposalId }: { id: string }) {
   const { isConnected, address } = useAccount();
@@ -42,7 +42,7 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
 
   const { executeProposal, canExecute, isConfirming: isConfirmingExecution } = useProposalExecute(proposalId);
 
-  const showProposalLoading = getShowProposalLoading(proposal, proposalFetchStatus);
+  const showProposalLoading = isProposalPageLoading(proposal, proposalFetchStatus);
 
   const { data: gqlProposal } = useGqlProposalSingle({
     proposalId: proposalId,
@@ -190,15 +190,4 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
       </div>
     </section>
   );
-}
-
-function getShowProposalLoading(
-  proposal: ReturnType<typeof useProposal>["proposal"],
-  status: ReturnType<typeof useProposal>["status"]
-) {
-  if (!proposal && status.proposalLoading) return true;
-  else if (status.metadataLoading && !status.metadataError) return true;
-  else if (!proposal?.title && !status.metadataError) return true;
-
-  return false;
 }

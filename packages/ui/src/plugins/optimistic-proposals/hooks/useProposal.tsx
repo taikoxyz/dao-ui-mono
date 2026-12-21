@@ -56,7 +56,8 @@ export function useProposal(proposalId?: bigint, autoRefresh = false) {
       proposalError,
       metadataReady: !metadataError && !metadataLoading && !!metadataContent,
       metadataLoading,
-      metadataError: metadataError !== undefined,
+      // react-query reports no error as null, so compare truthiness, not against undefined.
+      metadataError: !!metadataError,
     },
   };
 }

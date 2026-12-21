@@ -4,6 +4,7 @@ import { Card, ProposalStatus, ProposalDataListItem } from "@aragon/ods";
 import { PleaseWaitSpinner } from "@/components/please-wait";
 import { useProposalStatus } from "../../hooks/useProposalVariantStatus";
 import { useAccount } from "wagmi";
+import { getProposalCardView } from "@/utils/proposalLoading";
 import { isAddressEqual, zeroAddress } from "viem";
 import { usePastSupply } from "../../hooks/usePastSupply";
 import { useToken } from "../../hooks/useToken";
@@ -29,14 +30,14 @@ export default function ProposalCard(props: ProposalInputs) {
   const { symbol: tokenSymbol } = useToken();
 
   const { status: proposalStatus } = useProposalStatus(proposal);
-  const showLoading = getShowProposalLoading(proposal, proposalFetchStatus);
+  const view = getProposalCardView(proposal, proposalFetchStatus);
   const hasVetoed = vetoes?.some((veto) => veto.voter === address);
   const prefix = props.linkPrefix ? props.linkPrefix + "/" : "";
 
   const isEmergency = isAddressEqual(props.gqlProposal?.creator ?? zeroAddress, PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS);
   const isStandard = isAddressEqual(props.gqlProposal?.creator ?? zeroAddress, PUB_MULTISIG_PLUGIN_ADDRESS);
 
-  if (!proposal && showLoading) {
+  if (view === "loading-proposal" || !proposal) {
     return (
       <section className="w-full">
         <Card className="p-6">
@@ -44,8 +45,7 @@ export default function ProposalCard(props: ProposalInputs) {
         </Card>
       </section>
     );
-  } else if (!proposal?.title && !proposal?.summary) {
-    // We have the proposal but no metadata yet
+  } else if (view === "loading-metadata") {
     return (
       <Link href={`${prefix}#/proposals/${props.proposalIndex}`} className="w-full">
         <Card className="p-6">
@@ -53,7 +53,7 @@ export default function ProposalCard(props: ProposalInputs) {
         </Card>
       </Link>
     );
-  } else if (proposalFetchStatus.metadataReady && !proposal?.title) {
+  } else if (view === "metadata-unavailable") {
     return (
       <Link href={`${prefix}#/proposals/${props.proposalIndex}`} className="w-full">
         <Card className="p-6">
@@ -108,15 +108,4 @@ export default function ProposalCard(props: ProposalInputs) {
       </div>
     </div>
   );
-}
-
-function getShowProposalLoading(
-  proposal: ReturnType<typeof useProposalVeto>["proposal"],
-  status: ReturnType<typeof useProposalVeto>["proposalFetchStatus"]
-) {
-  if (!proposal || status.proposalLoading) return true;
-  else if (status.metadataLoading && !status.metadataError) return true;
-  else if (!proposal?.title && !status.metadataError) return true;
-
-  return false;
 }
