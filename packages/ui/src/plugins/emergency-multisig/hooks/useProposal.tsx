@@ -11,7 +11,7 @@ import {
   EmergencyProposalResultType,
 } from "@/plugins/emergency-multisig/utils/types";
 import { PUB_CHAIN, PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS, PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
-import { useDecryptedData } from "./useDecryptedData";
+import { useDecryptedData, type DecryptionFailure } from "./useDecryptedData";
 import { useIpfsJsonData } from "@/hooks/useMetadata";
 import { getContentCid } from "@/utils/ipfs";
 import { checkEmergencyCommitments, type CommitmentIssue } from "../utils/commitments";
@@ -23,7 +23,7 @@ import { checkEmergencyCommitments, type CommitmentIssue } from "../utils/commit
  *  - undecryptable: the payload is not encrypted for this account's key
  *  - checking:      decrypted, verification in flight
  *  - verified:      actions, metadata and destination plugin all match
- *  - mismatch:      something differs; the displayed payload must not be trusted
+ *  - mismatch:      something differs or cannot be checked; the displayed payload must not be trusted
  */
 export type ProposalIntegrity =
   | { status: "loading" }
@@ -61,12 +61,12 @@ export function useProposal(proposalId: string, autoRefresh = false) {
     privateActions,
     privateMetadata,
     raw: rawPrivateData,
-    error: decryptionError,
+    failure: decryptionFailure,
   } = useDecryptedData(encryptedProposalData);
 
   const integrity = useCommitmentIntegrity(proposalId, proposalData, privateActions, rawPrivateData, {
     payloadLoading,
-    decryptionFailed: decryptionError !== null,
+    decryptionFailure,
   });
 
   const proposal = arrangeProposalData(
@@ -88,7 +88,7 @@ function useCommitmentIntegrity(
   proposalData: ReturnType<typeof decodeProposalResultData>,
   privateActions: readonly RawAction[] | null,
   raw: { privateRawActions: Uint8Array | null; privateRawMetadata: string | null },
-  { payloadLoading, decryptionFailed }: { payloadLoading: boolean; decryptionFailed: boolean }
+  { payloadLoading, decryptionFailure }: { payloadLoading: boolean; decryptionFailure: DecryptionFailure | null }
 ): ProposalIntegrity {
   const { privateRawActions, privateRawMetadata } = raw;
   const ready = !!proposalData && !!privateActions && !!privateRawActions && privateRawMetadata !== null;
@@ -124,7 +124,9 @@ function useCommitmentIntegrity(
   });
 
   if (payloadLoading) return { status: "loading" };
-  if (decryptionFailed) return { status: "undecryptable" };
+  if (decryptionFailure === "not-a-recipient") return { status: "undecryptable" };
+  // The key opened the payload, but it does not decrypt or decode, so it cannot be checked (fail closed).
+  if (decryptionFailure === "malformed") return { status: "mismatch", issues: ["check-failed"] };
   if (!ready) return { status: "unavailable" };
   // checkEmergencyCommitments never throws; treat an unexpected failure as a mismatch (fail closed).
   if (isError) return { status: "mismatch", issues: ["check-failed"] };
