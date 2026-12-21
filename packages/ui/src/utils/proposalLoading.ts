@@ -34,10 +34,21 @@ export function getProposalCardView(
   return "metadata-unavailable";
 }
 
-export function isProposalPageLoading(
-  proposal: ProposalMetadataFields | null | undefined,
-  status: ProposalFetchFlags
-): boolean {
-  if (!proposal) return true;
-  return status.metadataLoading && !proposal.title;
+export const PROPOSAL_TITLE_LOADING = "Loading proposal…";
+export const PROPOSAL_TITLE_UNAVAILABLE = "(No proposal title)";
+export const PROPOSAL_SUMMARY_UNAVAILABLE = "(The metadata of the proposal is not available)";
+
+/**
+ * For detail pages, which render as soon as the onchain proposal is known: the votes, status and
+ * approve/veto/execute controls must not wait on an IPFS fetch that can take tens of seconds.
+ * Returns a copy whose missing title and summary say whether the metadata is loading or unavailable.
+ */
+export function withMetadataPlaceholders<T extends ProposalMetadataFields>(proposal: T, status: ProposalFetchFlags): T {
+  if (proposal.title) return proposal;
+  if (status.metadataLoading) return { ...proposal, title: PROPOSAL_TITLE_LOADING };
+  return {
+    ...proposal,
+    title: PROPOSAL_TITLE_UNAVAILABLE,
+    summary: proposal.summary || PROPOSAL_SUMMARY_UNAVAILABLE,
+  };
 }

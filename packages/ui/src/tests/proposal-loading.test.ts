@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getProposalCardView, isProposalPageLoading } from "@/utils/proposalLoading";
+import { getProposalCardView, withMetadataPlaceholders } from "@/utils/proposalLoading";
 
 const idle = { proposalLoading: false, metadataLoading: false };
 const withMetadata = { title: "Upgrade the bridge", summary: "Bumps the bridge to v2" };
@@ -30,20 +30,26 @@ describe("getProposalCardView", () => {
   });
 });
 
-describe("isProposalPageLoading", () => {
-  test("is loading while there is no proposal yet", () => {
-    expect(isProposalPageLoading(null, idle)).toBe(true);
+describe("withMetadataPlaceholders", () => {
+  // The detail page renders as soon as the onchain proposal is known, so its controls never wait on IPFS.
+  test("says the title is loading while the metadata fetch is in flight", () => {
+    expect(withMetadataPlaceholders(withoutMetadata, { ...idle, metadataLoading: true }).title).toBe(
+      "Loading proposal…"
+    );
   });
 
-  test("is loading while the metadata fetch is in flight", () => {
-    expect(isProposalPageLoading(withoutMetadata, { ...idle, metadataLoading: true })).toBe(true);
+  test("falls back to placeholders once the metadata fetch has failed", () => {
+    const shown = withMetadataPlaceholders(withoutMetadata, idle);
+
+    expect(shown.title).toBe("(No proposal title)");
+    expect(shown.summary).toBe("(The metadata of the proposal is not available)");
   });
 
-  test("stops loading once the metadata fetch has failed, even without a title", () => {
-    expect(isProposalPageLoading(withoutMetadata, idle)).toBe(false);
-  });
+  test("leaves loaded metadata untouched and does not mutate the proposal", () => {
+    const proposal = { ...withMetadata };
 
-  test("stops loading once metadata has arrived", () => {
-    expect(isProposalPageLoading(withMetadata, idle)).toBe(false);
+    expect(withMetadataPlaceholders(proposal, idle)).toEqual(withMetadata);
+    expect(withMetadataPlaceholders(withoutMetadata, idle)).not.toBe(withoutMetadata);
+    expect(withoutMetadata).toEqual({ title: "", summary: "" });
   });
 });

@@ -24,7 +24,7 @@ import { CommunityVetoStage } from "../components/vote/community-veto-stage";
 import { useRouter } from "next/router";
 import { useWeb3Modal } from "@web3modal/wagmi/react";
 import { ProposalL2Execution } from "@/components/l2Execution/ProposalL2Execution";
-import { isProposalPageLoading } from "@/utils/proposalLoading";
+import { withMetadataPlaceholders } from "@/utils/proposalLoading";
 
 const ZERO = BigInt(0);
 
@@ -49,7 +49,6 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
   const { proposalId } = useProposalId(proposalIdx);
   const { executeProposal, canExecute, isConfirming: isConfirmingExecution } = useProposalExecute(proposalIdx);
 
-  const showProposalLoading = isProposalPageLoading(proposal, proposalFetchStatus);
   const { status: proposalStatus } = useProposalStatus(proposal!);
 
   const { data: gqlProposal } = useGqlProposalSingle({
@@ -103,7 +102,7 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
   const executeButtonDisabled = !hasActionsToExecute || (isConnected && !canExecute);
   const onExecuteClick = isConnected ? executeProposal : () => open();
 
-  if (!proposal || showProposalLoading) {
+  if (!proposal) {
     return (
       <section className="flex min-h-[60vh] w-full flex-col items-center justify-center gap-y-4">
         <Spinner size="xl" variant="neutral" />
@@ -114,7 +113,11 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
 
   return (
     <section className="flex w-screen min-w-full max-w-full flex-col items-center">
-      <ProposalHeader gqlProposal={relatedProposal} proposalIdx={proposalIdx} proposal={proposal} />
+      <ProposalHeader
+        gqlProposal={relatedProposal}
+        proposalIdx={proposalIdx}
+        proposal={withMetadataPlaceholders(proposal, proposalFetchStatus)}
+      />
 
       <div className="mx-auto w-full max-w-screen-xl px-4 py-6 md:px-16 md:pb-20 md:pt-10">
         <div className="flex w-full flex-col gap-x-12 gap-y-6 md:flex-row">
