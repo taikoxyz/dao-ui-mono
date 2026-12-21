@@ -9,7 +9,7 @@ import { ProposalActions } from "@/components/proposalActions/proposalActions";
 import { CardResources } from "@/components/proposal/cardResources";
 import { Address } from "viem";
 import { useToken } from "../hooks/useToken";
-import { usePastSupply } from "../hooks/usePastSupply";
+import { useEffectiveVotingPower } from "../hooks/useEffectiveVotingPower";
 import { ElseIf, If, Then } from "@/components/if";
 import { AlertCard, ProposalStatus, Heading, Button, Spinner } from "@aragon/ods";
 import Link from "next/link";
@@ -58,7 +58,7 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
     isOptimistic: true,
     isEmergency: false,
   });
-  const pastSupply = usePastSupply(proposal?.parameters.snapshotTimestamp ?? BigInt(0));
+  const effectiveVotingPower = useEffectiveVotingPower(proposal);
 
   const { isEmergency } = useProposalStatus(proposal);
 
@@ -95,7 +95,11 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
   const delegatingToSomeoneElse = !!delegatesTo && delegatesTo !== address && delegatesTo !== ADDRESS_ZERO;
   const delegatedToZero = !!delegatesTo && delegatesTo === ADDRESS_ZERO;
   const hasActionsToExecute = !!proposal?.actions.length;
-  const executeButtonLabel = !hasActionsToExecute ? "No actions to execute" : isConnected ? "Execute proposal" : "Connect wallet";
+  const executeButtonLabel = !hasActionsToExecute
+    ? "No actions to execute"
+    : isConnected
+      ? "Execute proposal"
+      : "Connect wallet";
   const executeButtonDisabled = !hasActionsToExecute || (isConnected && !canExecute);
   const onExecuteClick = isConnected ? executeProposal : () => open();
 
@@ -171,10 +175,8 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
                       </div>
                       <CommunityVetoStage
                         vetoCount={proposal?.vetoTally ?? BigInt(0)}
-                        totalSupply={pastSupply ?? BigInt(0)}
-                        threshold={
-                          proposal?.parameters.minVetoRatio ? Number(proposal.parameters.minVetoRatio) / 1000000 : 0.1
-                        }
+                        effectiveVotingPower={effectiveVotingPower}
+                        minVetoRatio={proposal?.parameters.minVetoRatio}
                         status={getCommunityVetoStatus()}
                         startDate={Number(proposal?.parameters.vetoStartDate ?? 0) * 1000}
                         endDate={Number(proposal?.parameters.vetoEndDate ?? 0) * 1000}

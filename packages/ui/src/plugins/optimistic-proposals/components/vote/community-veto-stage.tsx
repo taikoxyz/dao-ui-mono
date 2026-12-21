@@ -8,13 +8,16 @@ import relativeTime from "dayjs/plugin/relativeTime";
 import { VotesDataList } from "@/components/proposalVoting/votesDataList/votesDataList";
 import type { IVote } from "@/utils/types";
 import { formatVetoDurationLabel } from "@/plugins/optimistic-proposals/utils/standard-proposal-cycle";
+import { getVetoProgress } from "@/plugins/optimistic-proposals/utils/veto-progress";
 
 dayjs.extend(relativeTime);
 
 interface CommunityVetoStageProps {
   vetoCount: bigint;
-  totalSupply: bigint;
-  threshold: number;
+  /** The voting power the veto threshold is measured against; undefined while it loads. */
+  effectiveVotingPower?: bigint;
+  /** The proposal's minimum veto ratio in parts per million; undefined until the proposal loads. */
+  minVetoRatio?: number;
   status: "active" | "passed" | "defeated" | "executed" | "pending";
   startDate?: number;
   endDate?: number;
@@ -29,8 +32,8 @@ interface CommunityVetoStageProps {
 
 export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
   vetoCount,
-  totalSupply,
-  threshold,
+  effectiveVotingPower,
+  minVetoRatio,
   status,
   startDate,
   endDate,
@@ -43,14 +46,10 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
   snapshotBlock,
 }) => {
   const durationLabel = formatVetoDurationLabel(startDate, endDate);
-  // The page passes 0 until the snapshot supply loads; a proposal cannot be created with zero voting power.
-  const supplyLoaded = totalSupply > 0n;
-  const requiredToVeto = (totalSupply * BigInt(Math.floor(threshold * 1000000))) / 1000000n;
-
-  const vetoPercentage = totalSupply > 0n ? Number((10000n * vetoCount) / totalSupply) / 100 : 0;
-  const thresholdPercentage = threshold * 100;
-  const thresholdReached = vetoPercentage >= thresholdPercentage;
-  const progressPercentage = Math.min((vetoPercentage / thresholdPercentage) * 100, 100);
+  const { loaded, requiredToVeto, thresholdPercentage, vetoPercentage, progressPercentage, thresholdReached } =
+    getVetoProgress(vetoCount, effectiveVotingPower, minVetoRatio);
+  const thresholdLabel = thresholdPercentage === undefined ? "-" : `${thresholdPercentage}%`;
+  const vetoPercentageLabel = vetoPercentage === undefined ? "-" : `${vetoPercentage.toFixed(2)}%`;
 
   const now = Date.now();
   const timeRemaining = endDate && status === "active" ? endDate - now : 0;
@@ -112,7 +111,9 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
                     {status === "active" && thresholdReached && "Veto threshold reached - proposal will be defeated"}
                     {status === "active" &&
                       !thresholdReached &&
-                      `${(thresholdPercentage - vetoPercentage).toFixed(2)}% more vetoes needed`}
+                      (loaded
+                        ? `${((thresholdPercentage ?? 0) - (vetoPercentage ?? 0)).toFixed(2)}% more vetoes needed`
+                        : "Loading voting power...")}
                     {status === "pending" && "Veto period has not started yet"}
                   </p>
                   {status === "active" && timeRemaining > 0 && (
@@ -129,7 +130,7 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
               <div className="flex flex-col gap-3">
                 <div className="flex items-baseline justify-between">
                   <span className="font-medium text-sm text-neutral-700">Veto Progress</span>
-                  <span className="text-xs text-neutral-500">{vetoPercentage.toFixed(2)}% of total voting power</span>
+                  <span className="text-xs text-neutral-500">{vetoPercentageLabel} of total voting power</span>
                 </div>
 
                 {/* Enhanced progress bar */}
@@ -139,7 +140,7 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
                       className={`h-full transition-all duration-500 ${
                         thresholdReached ? "bg-critical-500" : "bg-primary-500"
                       }`}
-                      style={{ width: `${progressPercentage}%` }}
+                      style={{ width: `${progressPercentage ?? 0}%` }}
                     />
                   </div>
 
@@ -148,15 +149,16 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
                     <div className="flex items-center gap-4">
                       <div className="flex items-center gap-1.5">
                         <div className={`h-3 w-3 rounded ${thresholdReached ? "bg-critical-500" : "bg-primary-500"}`} />
-                        <span className="text-neutral-600">Current: {vetoPercentage.toFixed(2)}%</span>
+                        <span className="text-neutral-600">Current: {vetoPercentageLabel}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <div className="bg-white h-3 w-3 rounded border-2 border-neutral-400" />
-                        <span className="text-neutral-600">Threshold: {thresholdPercentage}%</span>
+                        <span className="text-neutral-600">Threshold: {thresholdLabel}</span>
                       </div>
                     </div>
                     <span className="font-medium text-neutral-800">
-                      {progressPercentage.toFixed(1)}% of threshold reached
+                      {progressPercentage === undefined ? "-" : `${progressPercentage.toFixed(1)}%`} of threshold
+                      reached
                     </span>
                   </div>
                 </div>
@@ -173,16 +175,16 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
                   <div className="rounded-lg bg-neutral-50 p-3">
                     <p className="mb-1 text-xs text-neutral-500">Required to Veto</p>
                     <p className="text-lg font-semibold text-neutral-900">
-                      {supplyLoaded ? compactNumber(formatUnits(requiredToVeto, 18)) : "-"}
+                      {requiredToVeto === undefined ? "-" : compactNumber(formatUnits(requiredToVeto, 18))}
                     </p>
                     <p className="text-xs text-neutral-600">
-                      {tokenSymbol} ({thresholdPercentage}%)
+                      {tokenSymbol} ({thresholdLabel})
                     </p>
                   </div>
                   <div className="col-span-2 rounded-lg bg-neutral-50 p-3 sm:col-span-1">
                     <p className="mb-1 text-xs text-neutral-500">Total Voting Power</p>
                     <p className="text-lg font-semibold text-neutral-900">
-                      {supplyLoaded ? compactNumber(formatUnits(totalSupply, 18)) : "-"}
+                      {effectiveVotingPower ? compactNumber(formatUnits(effectiveVotingPower, 18)) : "-"}
                     </p>
                     <p className="text-xs text-neutral-600">{tokenSymbol}</p>
                   </div>
@@ -270,7 +272,7 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
               </div>
               <div>
                 <dt className="text-sm text-neutral-500">Veto Threshold</dt>
-                <dd className="font-medium text-sm text-neutral-800">{thresholdPercentage}% of total voting power</dd>
+                <dd className="font-medium text-sm text-neutral-800">{thresholdLabel} of total voting power</dd>
               </div>
               {snapshotBlock && (
                 <div>
