@@ -13,7 +13,8 @@ import { VotesDataList } from "../votesDataList/votesDataList";
 import { useGqlProposalSingle } from "@/utils/gql/hooks/useGetGqlProposalSingle";
 import { useProposalId } from "@/plugins/optimistic-proposals/hooks/useProposalId";
 import { useProposalVeto } from "@/plugins/optimistic-proposals/hooks/useProposalVeto";
-import { usePastSupply } from "@/plugins/optimistic-proposals/hooks/usePastSupply";
+import { useVetoState } from "@/plugins/optimistic-proposals/hooks/useVetoState";
+import { getVetoProgress } from "@/plugins/optimistic-proposals/utils/veto-progress";
 
 export interface IVotingStageProps<TType extends ProposalType = ProposalType> {
   title: string;
@@ -40,7 +41,7 @@ export const VotingStage: React.FC<IVotingStageProps> = (props) => {
     isOptimistic: true,
     isEmergency: false,
   });
-  const pastSupply = usePastSupply(proposal?.parameters.snapshotTimestamp ?? BigInt(0));
+  const { effectiveVotingPower, thresholdReached } = useVetoState(proposal);
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
 
@@ -97,12 +98,13 @@ export const VotingStage: React.FC<IVotingStageProps> = (props) => {
       }) as IVote
   );
 
-  let vetoPercentage = 0;
-  if (proposal?.vetoTally && pastSupply && proposal.parameters.minVetoRatio) {
-    // Example: 15% of the token supply (adjusted for decimal precision, 10^6)
-    const defeatThreshold = (pastSupply * BigInt(proposal.parameters.minVetoRatio)) / BigInt(1000000);
-    vetoPercentage = Number((1000n * proposal.vetoTally) / defeatThreshold) / 100;
-  }
+  // Measured like the contract does: against the plugin's effective voting power, not total supply.
+  const { vetoPercentage } = getVetoProgress(
+    proposal?.vetoTally ?? 0n,
+    effectiveVotingPower,
+    proposal?.parameters.minVetoRatio,
+    thresholdReached
+  );
   return (
     <AccordionItem
       key={stageKey}
@@ -133,7 +135,7 @@ export const VotingStage: React.FC<IVotingStageProps> = (props) => {
               {result && (
                 <VotingBreakdown
                   vetoPercentage={vetoPercentage}
-                  pastSupply={pastSupply}
+                  effectiveVotingPower={effectiveVotingPower}
                   cta={result.cta}
                   variant={variant}
                   result={result}
