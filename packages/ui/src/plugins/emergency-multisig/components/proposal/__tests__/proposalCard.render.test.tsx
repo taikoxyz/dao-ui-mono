@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import libsodium from "libsodium-wrappers";
-import { encodeAbiParameters, keccak256, toHex } from "viem";
+import { encodeAbiParameters, keccak256, toHex, type Hex } from "viem";
 import ProposalCard from "../index";
 import { RawActionListAbi } from "@/plugins/emergency-multisig/artifacts/RawActionListAbi";
 import { encryptProposal, encryptSymmetricKey } from "@/utils/encryption";
@@ -68,9 +68,11 @@ const TITLE = "Pause the bridge";
 const SUMMARY = "Halts withdrawals until the incident is resolved";
 
 /** Encrypts a proposal the way useEncryptedData does, for the given recipient public keys. */
-async function createProposal(recipientPublicKeys: Uint8Array[]) {
+async function createProposal(
+  recipientPublicKeys: Uint8Array[],
+  actionsBytes: Hex = encodeAbiParameters(RawActionListAbi, [[]])
+) {
   const strMetadata = JSON.stringify({ title: TITLE, summary: SUMMARY, description: "", resources: [] });
-  const actionsBytes = encodeAbiParameters(RawActionListAbi, [[]]);
   const { encrypted, symmetricKey } = encryptProposal(strMetadata, hexToUint8Array(actionsBytes));
   const payload = {
     encrypted: {
@@ -146,6 +148,19 @@ describe("emergency ProposalCard", () => {
     expect(container.querySelector('[role="status"]')).toBeNull();
     expect(container.textContent).toContain("Your key cannot decrypt this proposal");
     expect(container.textContent).not.toContain(TITLE);
+  });
+
+  test("flags a payload that opens with the member's key but does not decode as unverified", async () => {
+    const viewer = generateKeyPair();
+    const { payload, onchain } = await createProposal([viewer.publicKey], "0x01");
+    mocks.proposal = onchain;
+    mocks.fetchPayload = () => Promise.resolve(payload);
+    mocks.viewerKeys = viewer;
+
+    await renderCard();
+
+    expect(container.querySelector("h4")?.textContent).toBe("Unverified emergency proposal");
+    expect(container.textContent).not.toContain("Your key cannot decrypt");
   });
 
   test("shows a loading state while the encrypted payload is being fetched", async () => {
