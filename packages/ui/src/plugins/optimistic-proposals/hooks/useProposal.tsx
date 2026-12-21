@@ -116,6 +116,7 @@ function arrangeProposalData(
   const { index, startDate: vetoStartDate, endDate: vetoEndDate } = parseProposalId(proposalId);
 
   return {
+    id: proposalId,
     index,
     actions: proposalResult[5] as Array<RawAction>,
     active: proposalResult[0],

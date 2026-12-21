@@ -6,7 +6,8 @@ import { useProposalStatus } from "../../hooks/useProposalVariantStatus";
 import { useAccount } from "wagmi";
 import { getProposalCardView } from "@/utils/proposalLoading";
 import { isAddressEqual, zeroAddress } from "viem";
-import { usePastSupply } from "../../hooks/usePastSupply";
+import { useVetoState } from "../../hooks/useVetoState";
+import { getVetoProgress } from "../../utils/veto-progress";
 import { useToken } from "../../hooks/useToken";
 import { PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import formatLargeNumber from "@/utils/formatLArgeNumber";
@@ -25,7 +26,7 @@ export default function ProposalCard(props: ProposalInputs) {
   const { address } = useAccount();
   const { proposal, proposalFetchStatus, vetoes } = useProposalVeto(props.proposalIndex);
 
-  const pastSupply = usePastSupply(proposal?.parameters.snapshotTimestamp ?? BigInt(0));
+  const { effectiveVotingPower, thresholdReached: contractReached } = useVetoState(proposal);
 
   const { symbol: tokenSymbol } = useToken();
 
@@ -68,12 +69,13 @@ export default function ProposalCard(props: ProposalInputs) {
     );
   }
 
-  let vetoPercentage = 0;
-  if (proposal?.vetoTally && pastSupply && proposal.parameters.minVetoRatio) {
-    // Example: 15% of the token supply (adjusted for decimal precision, 10^6)
-    const defeatThreshold = (pastSupply * BigInt(proposal.parameters.minVetoRatio)) / BigInt(1000000);
-    vetoPercentage = Number((1000n * proposal.vetoTally) / defeatThreshold) / 100;
-  }
+  // The bar shows progress towards the veto threshold, measured against effective voting power.
+  const { progressPercentage } = getVetoProgress(
+    proposal.vetoTally ?? 0n,
+    effectiveVotingPower,
+    proposal.parameters.minVetoRatio,
+    contractReached
+  );
 
   return (
     <div className="relative">
@@ -93,10 +95,10 @@ export default function ProposalCard(props: ProposalInputs) {
           voteAmount: [
             formatLargeNumber(proposal.vetoTally)[1],
             "/",
-            formatLargeNumber(pastSupply)[1],
+            effectiveVotingPower === undefined ? "-" : formatLargeNumber(effectiveVotingPower)[1],
             tokenSymbol,
           ].join(" "),
-          votePercentage: vetoPercentage,
+          votePercentage: progressPercentage ?? 0,
         }}
         publisher={{ address: proposal.creator }}
         status={proposalStatus!}

@@ -8,7 +8,7 @@ import { ProposalActions } from "@/components/proposalActions/proposalActions";
 import { CardResources } from "@/components/proposal/cardResources";
 import { Address } from "viem";
 import { useToken } from "../hooks/useToken";
-import { usePastSupply } from "../hooks/usePastSupply";
+import { useVetoState } from "../hooks/useVetoState";
 import { ElseIf, If, Then } from "@/components/if";
 import { AlertCard, ProposalStatus, Heading, Button, Spinner } from "@aragon/ods";
 import Link from "next/link";
@@ -57,7 +57,7 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
     isOptimistic: true,
     isEmergency: false,
   });
-  const pastSupply = usePastSupply(proposal?.parameters.snapshotTimestamp ?? BigInt(0));
+  const vetoState = useVetoState(proposal);
 
   const { isEmergency } = useProposalStatus(proposal);
 
@@ -178,10 +178,10 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
                       </div>
                       <CommunityVetoStage
                         vetoCount={proposal?.vetoTally ?? BigInt(0)}
-                        totalSupply={pastSupply ?? BigInt(0)}
-                        threshold={
-                          proposal?.parameters.minVetoRatio ? Number(proposal.parameters.minVetoRatio) / 1000000 : 0.1
-                        }
+                        effectiveVotingPower={vetoState.effectiveVotingPower}
+                        thresholdReached={vetoState.thresholdReached}
+                        votingPowerError={vetoState.isError}
+                        minVetoRatio={proposal?.parameters.minVetoRatio}
                         status={getCommunityVetoStatus()}
                         startDate={Number(proposal?.parameters.vetoStartDate ?? 0) * 1000}
                         endDate={Number(proposal?.parameters.vetoEndDate ?? 0) * 1000}
