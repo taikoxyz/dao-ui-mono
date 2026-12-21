@@ -27,4 +27,12 @@ describe("Hex encoding", () => {
   test("Throw an error when odd length", () => {
     expect(() => hexToUint8Array("0x123")).toThrowError();
   });
+  test("Throw an error on non-hex characters", () => {
+    expect(() => hexToUint8Array("0xzz")).toThrowError();
+    expect(() => hexToUint8Array("0x0g")).toThrowError();
+    expect(() => hexToUint8Array("0x 1")).toThrowError();
+  });
+  test("Throw an error on non-string input", () => {
+    expect(() => hexToUint8Array(undefined as unknown as `0x${string}`)).toThrowError();
+  });
 });

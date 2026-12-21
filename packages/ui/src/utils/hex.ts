@@ -9,9 +9,11 @@ export function uint8ArrayToHex(data: Uint8Array): Hex {
 }
 
 export function hexToUint8Array(data: Hex): Uint8Array {
+  if (typeof data !== "string") throw new Error("Received a non-string hex value");
   const result: number[] = [];
   if (data.length % 2 != 0) throw new Error("Received an hex value with odd length");
   const hex = data.startsWith("0x") ? data.slice(2) : data;
+  if (!/^[0-9a-fA-F]*$/.test(hex)) throw new Error("Received an hex value with non-hex characters");
 
   for (let i = 0; i < hex.length; i += 2) {
     let byte = parseInt(hex[i], 16) * 16;
