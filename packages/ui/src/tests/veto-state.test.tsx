@@ -76,7 +76,16 @@ describe("useVetoState", () => {
       ["effectiveVotingPower", [1_700_000_000n, false]],
       ["isMinVetoRatioReached", [123n]],
     ]);
-    expect(mocks.lastParams?.scopeKey).toBe("veto-state-5");
+    expect(mocks.lastParams?.scopeKey).toBe("veto-state-5-no-l2");
+  });
+
+  test("re-reads the verdict when the L2 aggregation window closes, even with no new vetoes", () => {
+    const now = Math.floor(Date.now() / 1000);
+    run(proposal({ unavailableL2: false, vetoEndDate: BigInt(now - 3_600 + 60) }));
+    expect(mocks.lastParams?.scopeKey).toBe("veto-state-5-open");
+
+    run(proposal({ unavailableL2: false, vetoEndDate: BigInt(now - 3_600 - 60) }));
+    expect(mocks.lastParams?.scopeKey).toBe("veto-state-5-closed");
   });
 
   test("reports nothing until the reads succeed", () => {

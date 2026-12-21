@@ -2,7 +2,7 @@ import { useReadContracts } from "wagmi";
 import { PUB_CHAIN, PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS } from "@/constants";
 import type { OptimisticProposal } from "@/plugins/optimistic-proposals/utils/types";
 import { OptimisticTokenVotingPluginAbi } from "../artifacts/OptimisticTokenVotingPlugin.sol";
-import { resolveEffectiveVotingPower } from "../utils/veto-progress";
+import { getL2WindowPhase, resolveEffectiveVotingPower, type VetoContext } from "../utils/veto-progress";
 import { useGovernanceSettings } from "./useGovernanceSettings";
 
 export interface VetoState {
@@ -29,11 +29,24 @@ export function useVetoState(proposal: OptimisticProposal | null | undefined): V
     abi: OptimisticTokenVotingPluginAbi,
   };
 
+  const context: VetoContext | undefined = proposal
+    ? {
+        unavailableL2: proposal.parameters.unavailableL2,
+        vetoEndDate: proposal.parameters.vetoEndDate,
+        l2AggregationGracePeriod: governanceSettings.l2AggregationGracePeriod,
+        nowSeconds: Date.now() / 1000,
+        vetoTally: proposal.vetoTally,
+        minVetoRatio: proposal.parameters.minVetoRatio,
+      }
+    : undefined;
+  const windowPhase = context && getL2WindowPhase(context);
+
   const { data, isSuccess, isError } = useReadContracts({
     allowFailure: false,
-    // The verdict changes as vetoes arrive. The proposal is refetched every block, so keying on the
-    // tally re-reads the plugin exactly when it changes, shared by every component using this hook.
-    scopeKey: `veto-state-${proposal?.vetoTally ?? ""}`,
+    // The verdict changes as vetoes arrive, and when the L2 aggregation window closes. The proposal is
+    // refetched every block, re-rendering this hook, so keying on both re-reads the plugin exactly
+    // when either changes, shared by every component using this hook.
+    scopeKey: `veto-state-${proposal?.vetoTally ?? ""}-${windowPhase ?? "unknown"}`,
     contracts: [
       { ...plugin, functionName: "effectiveVotingPower", args: [snapshotTimestamp, true] },
       { ...plugin, functionName: "effectiveVotingPower", args: [snapshotTimestamp, false] },
@@ -43,20 +56,14 @@ export function useVetoState(proposal: OptimisticProposal | null | undefined): V
     query: { enabled: !!proposal, placeholderData: (previous) => previous },
   });
 
-  if (!proposal || !isSuccess || !data) return { isError: isError || !!settingsError };
+  if (!context || !isSuccess || !data) return { isError: isError || !!settingsError };
 
   const [powerWithL2, powerWithoutL2, minVetoRatioReached] = data;
-  const effectiveVotingPower = resolveEffectiveVotingPower(
-    {
-      unavailableL2: proposal.parameters.unavailableL2,
-      vetoEndDate: proposal.parameters.vetoEndDate,
-      l2AggregationGracePeriod: governanceSettings.l2AggregationGracePeriod,
-      nowSeconds: Date.now() / 1000,
-      vetoTally: proposal.vetoTally,
-      minVetoRatio: proposal.parameters.minVetoRatio,
-    },
-    { powerWithL2, powerWithoutL2, minVetoRatioReached }
-  );
+  const effectiveVotingPower = resolveEffectiveVotingPower(context, {
+    powerWithL2,
+    powerWithoutL2,
+    minVetoRatioReached,
+  });
 
   return { effectiveVotingPower, thresholdReached: minVetoRatioReached, isError: !!settingsError };
 }

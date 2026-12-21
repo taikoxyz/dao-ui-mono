@@ -60,7 +60,7 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
   });
   const vetoState = useVetoState(proposal);
 
-  const { isEmergency } = useProposalStatus(proposal);
+  const { isEmergency, statusError } = useProposalStatus(proposal);
 
   const { data: relatedProposal } = useGetGqlRelatedProposal({
     executionBlockNumber: gqlProposal?.creationBlockNumber ?? 0,
@@ -88,6 +88,9 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
     if (proposalStatus === ProposalStatus.VETOED) return "defeated";
     if (proposalStatus === ProposalStatus.ACCEPTED) return "passed";
     if (proposalStatus === ProposalStatus.ACTIVE) return "active";
+    // Without the contract's verdict the stage is unknown, not "not started yet".
+    if (statusError) return "unavailable";
+    if (proposal) return "loading";
     return "pending";
   };
 

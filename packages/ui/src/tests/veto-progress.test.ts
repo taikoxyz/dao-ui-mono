@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
   applyRatioCeiled,
+  formatPercentDown,
+  getL2WindowPhase,
   getVetoProgress,
   resolveEffectiveVotingPower,
   resolveUsesL2Vetoes,
@@ -134,5 +136,38 @@ describe("getVetoProgress", () => {
 
     expect(progress.loaded).toBe(false);
     expect(progress.thresholdPercentage).toBeUndefined();
+  });
+});
+
+describe("getL2WindowPhase", () => {
+  test("names the phase the verdict depends on", () => {
+    expect(getL2WindowPhase(context({ unavailableL2: true }))).toBe("no-l2");
+    expect(getL2WindowPhase(context({ nowSeconds: VETO_END + GRACE - 1 }))).toBe("open");
+    expect(getL2WindowPhase(context({ nowSeconds: VETO_END + GRACE }))).toBe("closed");
+    expect(getL2WindowPhase(context({ l2AggregationGracePeriod: undefined }))).toBeUndefined();
+  });
+});
+
+describe("progress never claims the threshold early", () => {
+  test("stays below 100 until the threshold is reached", () => {
+    const required = applyRatioCeiled(WITH_L2, 100_000);
+    const progress = getVetoProgress(required - 1n, WITH_L2, 100_000);
+
+    expect(progress.thresholdReached).toBe(false);
+    expect(progress.progressPercentage).toBeLessThan(100);
+    expect(formatPercentDown(progress.progressPercentage!, 1)).toBe("99.9");
+  });
+
+  test("is 100 when the contract says the threshold is reached", () => {
+    expect(getVetoProgress(0n, WITH_L2, 100_000, true).progressPercentage).toBe(100);
+  });
+});
+
+describe("formatPercentDown", () => {
+  test("rounds down to the shown precision", () => {
+    expect(formatPercentDown(99.99, 1)).toBe("99.9");
+    expect(formatPercentDown(9.99, 1)).toBe("9.9");
+    expect(formatPercentDown(10, 1)).toBe("10.0");
+    expect(formatPercentDown(5.123, 2)).toBe("5.12");
   });
 });

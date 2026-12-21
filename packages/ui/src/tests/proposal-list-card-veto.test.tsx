@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import EnhancedProposalCard from "@/plugins/optimistic-proposals/components/proposal/proposal-card-enhanced";
 import ProposalCard from "@/plugins/optimistic-proposals/components/proposal";
+import { applyRatioCeiled } from "@/plugins/optimistic-proposals/utils/veto-progress";
 
 const TOKEN = 10n ** 18n;
 // The bridge holds a fifth of the snapshot supply, and L2 voting power is unavailable for the proposal.
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   proposal: null as unknown,
   effectiveVotingPower: undefined as bigint | undefined,
   thresholdReached: undefined as boolean | undefined,
+  statusError: false,
 }));
 
 vi.mock("@/constants", async (importOriginal) => ({
@@ -31,7 +33,8 @@ vi.mock("@/plugins/optimistic-proposals/hooks/useProposalVeto", () => ({
 }));
 vi.mock("@/plugins/optimistic-proposals/hooks/useProposalVariantStatus", () => ({
   useProposalStatus: () => ({
-    status: "active",
+    status: mocks.statusError ? undefined : "active",
+    statusError: mocks.statusError,
     isEmergency: false,
     isL2GracePeriod: false,
     isTimelockPeriod: false,
@@ -88,6 +91,7 @@ let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
   mocks.thresholdReached = undefined;
+  mocks.statusError = false;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
   root = createRoot(container);
@@ -142,6 +146,24 @@ describe("ProposalCard veto progress", () => {
 
     expect(container.querySelector('[data-testid="vote-amount"]')?.textContent).toBe("40,000,000 / 800,000,000 TAIKO");
     expect(container.querySelector('[data-testid="vote-percentage"]')?.textContent).toBe("50");
+  });
+
+  test("tags the enhanced card 'Status unavailable' when the verdict cannot be read", () => {
+    mocks.proposal = proposalWithVetoes(0n, 100_000);
+    mocks.statusError = true;
+
+    act(() => root.render(<EnhancedProposalCard proposalIndex={0} />));
+
+    expect(container.textContent).toContain("Status unavailable");
+  });
+
+  test("shows the list card's veto share rounded down, never as the threshold", () => {
+    mocks.proposal = proposalWithVetoes(applyRatioCeiled(EFFECTIVE_VOTING_POWER, 100_000) - 1n, 100_000);
+    mocks.effectiveVotingPower = EFFECTIVE_VOTING_POWER;
+
+    act(() => root.render(<EnhancedProposalCard proposalIndex={0} />));
+
+    expect(container.textContent).toContain("9.9% / 10%");
   });
 
   test("turns the enhanced card's bar critical on the contract's verdict", () => {

@@ -3,6 +3,14 @@ import { OptimisticProposal } from "@/plugins/optimistic-proposals/utils/types";
 import { ProposalStatus } from "@aragon/ods";
 import { useGovernanceSettings } from "./useGovernanceSettings";
 import { useVetoState } from "./useVetoState";
+import { deriveProposalStatus } from "../utils/proposal-status";
+
+const VARIANT_STATUS = {
+  [ProposalStatus.VETOED]: { variant: "critical", label: "Vetoed" },
+  [ProposalStatus.ACTIVE]: { variant: "info", label: "Active" },
+  [ProposalStatus.EXECUTED]: { variant: "primary", label: "Executed" },
+  [ProposalStatus.ACCEPTED]: { variant: "success", label: "Executable" },
+} as const;
 
 export const useProposalVariantStatus = (proposal: OptimisticProposal) => {
   const [status, setStatus] = useState({ variant: "", label: "" });
@@ -10,17 +18,11 @@ export const useProposalVariantStatus = (proposal: OptimisticProposal) => {
   const { thresholdReached: isVetoed } = useVetoState(proposal);
 
   useEffect(() => {
-    if (!proposal || !proposal?.parameters || isVetoed === undefined) return;
+    if (!proposal || !proposal?.parameters) return;
+    const derived = deriveProposalStatus(proposal, isVetoed);
+    if (derived === undefined) return;
 
-    setStatus(
-      isVetoed
-        ? { variant: "critical", label: "Vetoed" }
-        : proposal.active
-          ? { variant: "info", label: "Active" }
-          : proposal.executed
-            ? { variant: "primary", label: "Executed" }
-            : { variant: "success", label: "Executable" }
-    );
+    setStatus(VARIANT_STATUS[derived as keyof typeof VARIANT_STATUS]);
   }, [proposal?.active, proposal?.executed, isVetoed, proposal]);
 
   return status;
@@ -30,22 +32,12 @@ export const useProposalStatus = (proposal: OptimisticProposal | null) => {
   const [status, setStatus] = useState<ProposalStatus>();
   const { governanceSettings } = useGovernanceSettings();
   // The onchain verdict, so the status always agrees with the contract and with the veto card.
-  const { thresholdReached: isVetoed } = useVetoState(proposal);
+  const { thresholdReached: isVetoed, isError: statusError } = useVetoState(proposal);
 
   useEffect(() => {
-    if (!proposal || !proposal?.parameters || isVetoed === undefined) {
-      return;
-    }
-
-    setStatus(
-      isVetoed
-        ? ProposalStatus.VETOED
-        : proposal.active
-          ? ProposalStatus.ACTIVE
-          : proposal.executed
-            ? ProposalStatus.EXECUTED
-            : ProposalStatus.ACCEPTED
-    );
+    if (!proposal || !proposal?.parameters) return;
+    const derived = deriveProposalStatus(proposal, isVetoed);
+    if (derived !== undefined) setStatus(derived);
   }, [proposal?.active, proposal?.executed, isVetoed, proposal]);
 
   const isEmergency = !!proposal && proposal.parameters.vetoStartDate === proposal.parameters.vetoEndDate;
@@ -96,5 +88,7 @@ export const useProposalStatus = (proposal: OptimisticProposal | null) => {
     l2GracePeriodEnd,
     timelockPeriodEnd,
     governanceSettingsLoaded,
+    /** The veto verdict could not be read; status stays undefined (unless executed) until it can. */
+    statusError: statusError && status === undefined,
   };
 };

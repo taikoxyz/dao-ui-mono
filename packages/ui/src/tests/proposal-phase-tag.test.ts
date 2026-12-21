@@ -72,6 +72,10 @@ describe("getPhaseTag — terminal and degenerate states", () => {
 
   test("an undefined status degrades to a neutral Pending pill", () => {
     expect(getPhaseTag({ ...base, status: undefined })).toEqual({ label: "Pending", variant: "neutral" });
+    expect(getPhaseTag({ ...base, status: undefined, statusError: true })).toEqual({
+      label: "Status unavailable",
+      variant: "neutral",
+    });
   });
 
   test("terminal states win even when settings are unresolved", () => {

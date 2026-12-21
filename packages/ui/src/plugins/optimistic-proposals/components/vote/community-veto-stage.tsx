@@ -8,7 +8,7 @@ import relativeTime from "dayjs/plugin/relativeTime";
 import { VotesDataList } from "@/components/proposalVoting/votesDataList/votesDataList";
 import type { IVote } from "@/utils/types";
 import { formatVetoDurationLabel } from "@/plugins/optimistic-proposals/utils/standard-proposal-cycle";
-import { getVetoProgress } from "@/plugins/optimistic-proposals/utils/veto-progress";
+import { formatPercentDown, getVetoProgress } from "@/plugins/optimistic-proposals/utils/veto-progress";
 
 dayjs.extend(relativeTime);
 
@@ -22,7 +22,8 @@ interface CommunityVetoStageProps {
   thresholdReached?: boolean;
   /** Reading voting power from the plugin failed. */
   votingPowerError?: boolean;
-  status: "active" | "passed" | "defeated" | "executed" | "pending";
+  /** "loading" while the veto verdict is read; "unavailable" if reading it failed. */
+  status: "active" | "passed" | "defeated" | "executed" | "pending" | "loading" | "unavailable";
   startDate?: number;
   endDate?: number;
   canVeto?: boolean;
@@ -62,7 +63,7 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
     thresholdReached,
   } = getVetoProgress(vetoCount, effectiveVotingPower, minVetoRatio, contractReached);
   const thresholdLabel = thresholdPercentage === undefined ? "-" : `${thresholdPercentage}%`;
-  const vetoPercentageLabel = vetoPercentage === undefined ? "-" : `${vetoPercentage.toFixed(2)}%`;
+  const vetoPercentageLabel = vetoPercentage === undefined ? "-" : `${formatPercentDown(vetoPercentage, 2)}%`;
 
   const now = Date.now();
   const timeRemaining = endDate && status === "active" ? endDate - now : 0;
@@ -84,6 +85,8 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
     if (status === "executed") return <Tag variant="neutral" label="Executed" />;
     if (status === "active" && thresholdReached) return <Tag variant="critical" label="Will be vetoed" />;
     if (status === "active") return <Tag variant="primary" label="Active" />;
+    if (status === "loading") return <Tag variant="neutral" label="Loading" />;
+    if (status === "unavailable") return <Tag variant="neutral" label="Unavailable" />;
     return <Tag variant="neutral" label="Pending" />;
   };
 
@@ -130,6 +133,8 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
                           ? "Voting power could not be loaded"
                           : "Loading voting power...")}
                     {status === "pending" && "Veto period has not started yet"}
+                    {status === "loading" && "Loading veto status..."}
+                    {status === "unavailable" && "Veto status could not be loaded"}
                   </p>
                   {status === "active" && timeRemaining > 0 && (
                     <p className="mt-1 text-xs text-neutral-500">
@@ -172,8 +177,8 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
                       </div>
                     </div>
                     <span className="font-medium text-neutral-800">
-                      {progressPercentage === undefined ? "-" : `${progressPercentage.toFixed(1)}%`} of threshold
-                      reached
+                      {progressPercentage === undefined ? "-" : `${formatPercentDown(progressPercentage, 1)}%`} of
+                      threshold reached
                     </span>
                   </div>
                 </div>

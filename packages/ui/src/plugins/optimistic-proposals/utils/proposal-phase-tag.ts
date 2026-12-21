@@ -14,6 +14,8 @@ export interface PhaseTagInput {
    * "past the timelock".
    */
   governanceSettingsLoaded: boolean;
+  /** The veto verdict could not be read, so an undefined status will not resolve by waiting. */
+  statusError?: boolean;
 }
 
 export interface PhaseTag {
@@ -39,9 +41,11 @@ export function getPhaseTag({
   isL2GracePeriod,
   isTimelockPeriod,
   governanceSettingsLoaded,
+  statusError = false,
 }: PhaseTagInput): PhaseTag {
-  // Status is briefly undefined while useProposalStatus computes.
-  if (!status) return { label: "Pending", variant: "neutral" };
+  // Status is briefly undefined while useProposalStatus computes, and stays so if its read failed.
+  if (!status)
+    return statusError ? { label: "Status unavailable", variant: "neutral" } : { label: "Pending", variant: "neutral" };
 
   // Terminal states.
   if (status === ProposalStatus.VETOED) return { label: "Vetoed", variant: "critical" };

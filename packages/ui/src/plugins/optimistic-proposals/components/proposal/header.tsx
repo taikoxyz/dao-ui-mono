@@ -30,6 +30,7 @@ const ProposalHeader: React.FC<ProposalHeaderProps> = ({ proposalIdx, proposal, 
     l2GracePeriodEnd,
     timelockPeriodEnd,
     governanceSettingsLoaded,
+    statusError,
   } = useProposalStatus(proposal);
   const phaseTag = getPhaseTag({
     status: proposalStatus,
@@ -37,6 +38,7 @@ const ProposalHeader: React.FC<ProposalHeaderProps> = ({ proposalIdx, proposal, 
     isL2GracePeriod,
     isTimelockPeriod,
     governanceSettingsLoaded,
+    statusError,
   });
 
   const breadcrumbs: IBreadcrumbsLink[] = [{ label: "Proposals", href: "#/" }, { label: proposalIdx.toString() }];
@@ -48,8 +50,7 @@ const ProposalHeader: React.FC<ProposalHeaderProps> = ({ proposalIdx, proposal, 
       ({ appointedAgent }) => appointedAgent && creator && isAddressEqual(appointedAgent, creator)
     )?.owner ?? undefined;
   const asOfBlock = gqlProposal?.creationBlockNumber;
-  const profile =
-    owner && asOfBlock != null ? getSecurityCouncilMemberData(owner, asOfBlock) : undefined;
+  const profile = owner && asOfBlock != null ? getSecurityCouncilMemberData(owner, asOfBlock) : undefined;
 
   return (
     <div className="flex w-full justify-center bg-neutral-0">

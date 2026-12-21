@@ -31,6 +31,22 @@ export interface VetoContext {
   minVetoRatio: number;
 }
 
+export type L2WindowPhase = "no-l2" | "open" | "closed";
+
+/**
+ * Where the proposal stands relative to the L2 aggregation window. The contract's verdict can change
+ * when the window closes even without new vetoes, so this is part of what the verdict depends on.
+ * Undefined while the grace period is loading.
+ */
+export function getL2WindowPhase(
+  context: Pick<VetoContext, "unavailableL2" | "vetoEndDate" | "l2AggregationGracePeriod" | "nowSeconds">
+): L2WindowPhase | undefined {
+  if (context.unavailableL2) return "no-l2";
+  if (context.l2AggregationGracePeriod === undefined) return undefined;
+  const windowEnd = context.vetoEndDate + BigInt(context.l2AggregationGracePeriod);
+  return BigInt(Math.floor(context.nowSeconds)) < windowEnd ? "open" : "closed";
+}
+
 /**
  * Mirrors the contract's _proposalUsesL2Vetoes. It counts L2 voting power when L2 vetoes can still be
  * aggregated, and afterwards only if any were aggregated. aggregatedL2Balance is not exposed by the
@@ -38,11 +54,9 @@ export interface VetoContext {
  * isMinVetoRatioReached; when both agree, the bridge-excluded measure (no L2 vetoes, the common case).
  */
 export function resolveUsesL2Vetoes(context: VetoContext, reads: VetoReads): boolean | undefined {
-  if (context.unavailableL2) return false;
-  if (context.l2AggregationGracePeriod === undefined) return undefined;
-
-  const windowEnd = context.vetoEndDate + BigInt(context.l2AggregationGracePeriod);
-  if (BigInt(Math.floor(context.nowSeconds)) < windowEnd) return true;
+  const phase = getL2WindowPhase(context);
+  if (phase === undefined) return undefined;
+  if (phase !== "closed") return phase === "open";
 
   const { powerWithL2, powerWithoutL2, minVetoRatioReached } = reads;
   if (powerWithL2 !== undefined && powerWithoutL2 !== undefined && minVetoRatioReached !== undefined) {
@@ -70,7 +84,7 @@ export interface VetoProgress {
   vetoPercentage?: number;
   /** Further vetoes needed, as a percentage of voting power, rounded up so it never reads 0 early. */
   remainingPercentage?: number;
-  /** How far vetoes have got towards the threshold, capped at 100. */
+  /** How far vetoes have got towards the threshold: 100 only once it is reached, below 100 until then. */
   progressPercentage?: number;
   thresholdReached: boolean;
 }
@@ -97,8 +111,8 @@ export function getVetoProgress(
   const remaining = requiredToVeto > vetoCount ? requiredToVeto - vetoCount : 0n;
   const remainingPercentage =
     remaining > 0n && effectiveVotingPower > 0n ? Number(ceilDiv(10_000n * remaining, effectiveVotingPower)) / 100 : 0;
-  const progressPercentage =
-    requiredToVeto > 0n ? Math.min(Number((10_000n * vetoCount) / requiredToVeto) / 100, 100) : 100;
+  const rawProgress = requiredToVeto > 0n ? Number((10_000n * vetoCount) / requiredToVeto) / 100 : 100;
+  const progressPercentage = thresholdReached ? 100 : Math.min(rawProgress, 99.99);
 
   return {
     loaded: true,
@@ -109,4 +123,10 @@ export function getVetoProgress(
     progressPercentage,
     thresholdReached,
   };
+}
+
+/** A percentage rounded down to `decimals`, so a figure just short of a threshold never displays as it. */
+export function formatPercentDown(value: number, decimals: number): string {
+  const scale = 10 ** decimals;
+  return (Math.floor(value * scale + 1e-9) / scale).toFixed(decimals);
 }

@@ -6,7 +6,7 @@ import { useProposalStatus } from "../../hooks/useProposalVariantStatus";
 import { getPhaseIcon, getPhaseTag } from "../../utils/proposal-phase-tag";
 import { isAddressEqual, zeroAddress } from "viem";
 import { useVetoState } from "../../hooks/useVetoState";
-import { getVetoProgress } from "../../utils/veto-progress";
+import { formatPercentDown, getVetoProgress } from "../../utils/veto-progress";
 import { PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { IGqlProposalMixin } from "@/utils/gql/types";
 import dayjs from "dayjs";
@@ -34,6 +34,7 @@ export default function EnhancedProposalCard(props: ProposalInputs) {
     isL2GracePeriod,
     isTimelockPeriod,
     governanceSettingsLoaded,
+    statusError,
   } = useProposalStatus(proposal);
   const phaseTag = getPhaseTag({
     status: proposalStatus,
@@ -41,6 +42,7 @@ export default function EnhancedProposalCard(props: ProposalInputs) {
     isL2GracePeriod,
     isTimelockPeriod,
     governanceSettingsLoaded,
+    statusError,
   });
   const phaseIcon = getPhaseIcon(phaseTag.variant);
   const showLoading = getShowProposalLoading(proposal, proposalFetchStatus);
@@ -181,7 +183,7 @@ export default function EnhancedProposalCard(props: ProposalInputs) {
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-neutral-600">Progress</span>
                       <span className="font-medium text-xs text-neutral-800">
-                        {vetoPercentage === undefined ? "-" : `${vetoPercentage.toFixed(1)}%`} /{" "}
+                        {vetoPercentage === undefined ? "-" : `${formatPercentDown(vetoPercentage, 1)}%`} /{" "}
                         {thresholdPercentage === undefined ? "-" : `${thresholdPercentage}%`}
                       </span>
                     </div>

@@ -42,10 +42,11 @@ interface RenderOptions {
   vetoCount?: bigint;
   thresholdReached?: boolean;
   votingPowerError?: boolean;
+  status?: "active" | "unavailable" | "loading";
 }
 
-function render({ vetoCount = 0n, ...props }: RenderOptions) {
-  act(() => root.render(<CommunityVetoStage vetoCount={vetoCount} status="active" {...props} />));
+function render({ vetoCount = 0n, status = "active", ...props }: RenderOptions) {
+  act(() => root.render(<CommunityVetoStage vetoCount={vetoCount} status={status} {...props} />));
 }
 
 function stat(label: string) {
@@ -119,6 +120,23 @@ describe("CommunityVetoStage", () => {
     expect(container.textContent).not.toContain("Will be vetoed");
     expect(container.textContent).not.toContain("0.00% more vetoes needed");
     expect(container.textContent).toContain("0.01% more vetoes needed");
+    expect(container.textContent).not.toContain("100.0% of threshold");
+    expect(container.textContent).toContain("99.9% of threshold reached");
+  });
+
+  it("says the veto status could not be loaded instead of 'not started yet'", () => {
+    render({ minVetoRatio: 100_000, votingPowerError: true, status: "unavailable" });
+
+    expect(container.textContent).toContain("Veto status could not be loaded");
+    expect(container.textContent).toContain("Unavailable");
+    expect(container.textContent).not.toContain("has not started yet");
+  });
+
+  it("says the veto status is loading instead of 'not started yet'", () => {
+    render({ minVetoRatio: 100_000, status: "loading" });
+
+    expect(container.textContent).toContain("Loading veto status");
+    expect(container.textContent).not.toContain("has not started yet");
   });
 
   it("follows the contract's verdict when it is known", () => {
