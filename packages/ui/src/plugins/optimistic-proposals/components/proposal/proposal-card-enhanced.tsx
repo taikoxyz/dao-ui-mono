@@ -5,7 +5,8 @@ import { PleaseWaitSpinner } from "@/components/please-wait";
 import { useProposalStatus } from "../../hooks/useProposalVariantStatus";
 import { getPhaseIcon, getPhaseTag } from "../../utils/proposal-phase-tag";
 import { isAddressEqual, zeroAddress } from "viem";
-import { usePastSupply } from "../../hooks/usePastSupply";
+import { useEffectiveVotingPower } from "../../hooks/useEffectiveVotingPower";
+import { getVetoProgress } from "../../utils/veto-progress";
 import { PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { IGqlProposalMixin } from "@/utils/gql/types";
 import dayjs from "dayjs";
@@ -25,7 +26,7 @@ type ProposalInputs = {
 export default function EnhancedProposalCard(props: ProposalInputs) {
   const { proposal, proposalFetchStatus } = useProposalVeto(props.proposalIndex);
 
-  const pastSupply = usePastSupply(proposal?.parameters.snapshotTimestamp ?? BigInt(0));
+  const effectiveVotingPower = useEffectiveVotingPower(proposal);
 
   const {
     status: proposalStatus,
@@ -79,9 +80,11 @@ export default function EnhancedProposalCard(props: ProposalInputs) {
     );
   }
 
-  const thresholdPercentage = proposal?.parameters.minVetoRatio ? Number(proposal.parameters.minVetoRatio) / 10000 : 10; // Convert to percentage (e.g., 100000 -> 10%)
-  const actualVetoPercentage = pastSupply > 0n ? Number((10000n * (proposal?.vetoTally ?? 0n)) / pastSupply) / 100 : 0;
-  const progressPercentage = Math.min((actualVetoPercentage / thresholdPercentage) * 100, 100);
+  const { thresholdPercentage, vetoPercentage, progressPercentage, thresholdReached } = getVetoProgress(
+    proposal?.vetoTally ?? 0n,
+    effectiveVotingPower,
+    proposal?.parameters.minVetoRatio
+  );
 
   const getProposalTypeIcon = () => {
     if (isEmergency) return <Icon icon={IconType.WARNING} size="sm" className="text-critical-600" />;
@@ -177,15 +180,16 @@ export default function EnhancedProposalCard(props: ProposalInputs) {
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-neutral-600">Progress</span>
                       <span className="font-medium text-xs text-neutral-800">
-                        {actualVetoPercentage.toFixed(1)}% / {thresholdPercentage}%
+                        {vetoPercentage === undefined ? "-" : `${vetoPercentage.toFixed(1)}%`} /{" "}
+                        {thresholdPercentage === undefined ? "-" : `${thresholdPercentage}%`}
                       </span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-neutral-100">
                       <div
                         className={`h-full transition-all duration-300 ${
-                          progressPercentage >= 100 ? "bg-critical-500" : "bg-primary-500"
+                          thresholdReached ? "bg-critical-500" : "bg-primary-500"
                         }`}
-                        style={{ width: `${progressPercentage}%` }}
+                        style={{ width: `${progressPercentage ?? 0}%` }}
                       />
                     </div>
                     {timeRemaining && <span className="text-xs text-neutral-600">{timeRemaining} left</span>}
