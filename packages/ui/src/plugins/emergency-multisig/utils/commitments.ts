@@ -35,7 +35,7 @@ export const COMMITMENT_ISSUE_TEXT: Record<CommitmentIssue, string> = {
   "metadata-hash": "The decrypted title and description do not match the metadata hash committed onchain.",
   "destination-plugin":
     "The proposal executes through an unexpected plugin instead of the DAO's dual governance plugin.",
-  "check-failed": "The proposal could not be checked against its onchain commitments.",
+  "check-failed": "This proposal could not be verified against its onchain commitments.",
 };
 
 /**

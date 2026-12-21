@@ -10,7 +10,7 @@ import { useRouter } from "next/router";
 
 export function useProposalApprove(proposalId: string) {
   const { push } = useRouter();
-  const { proposal, integrity, status: proposalFetchStatus, refetch: refetchProposal } = useProposal(proposalId, true);
+  const { proposal, integrity, refetch: refetchProposal } = useProposal(proposalId, true);
   const { data: approvals, refetch: refetchApprovals } = useProposalApprovals(
     proposalId,
     proposal?.parameters.snapshotBlock
@@ -111,7 +111,6 @@ export function useProposalApprove(proposalId: string) {
   return {
     proposal,
     integrity,
-    proposalFetchStatus,
     approvals,
     // tri-state: undefined = eligibility never determined; do not collapse to false
     canApprove,

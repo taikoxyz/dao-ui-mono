@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => {
     refetchCanApprove,
     // The data hooks of both plugins, with stable refetchers like TanStack Query's.
     proposalHooks: {
-      useProposal: () => ({ proposal: null, integrity: integrity.current, status: {}, refetch: refetchProposal }),
+      useProposal: () => ({ proposal: null, integrity: integrity.current, refetch: refetchProposal }),
       useProposalApprovals: () => ({ data: [], refetch: refetchApprovals }),
       useUserCanApprove: () => ({ canApprove: true, isFetching: false, error: null, refetch: refetchCanApprove }),
     },
@@ -158,15 +158,18 @@ describe("emergency approval gate", () => {
     });
   }
 
-  test.each(["unavailable", "checking", "mismatch"])("refuses to approve while integrity is %s", async (status) => {
-    mocks.writeStatus = "idle";
-    mocks.integrity.current = status === "mismatch" ? ({ status, issues: ["actions-hash"] } as never) : { status };
-    await renderCapture();
-    await act(async () => approve());
+  test.each(["loading", "unavailable", "undecryptable", "checking", "mismatch"])(
+    "refuses to approve while integrity is %s",
+    async (status) => {
+      mocks.writeStatus = "idle";
+      mocks.integrity.current = status === "mismatch" ? ({ status, issues: ["actions-hash"] } as never) : { status };
+      await renderCapture();
+      await act(async () => approve());
 
-    expect(mocks.writeContract).not.toHaveBeenCalled();
-    expect(messages()).toEqual(["Cannot approve this proposal"]);
-  });
+      expect(mocks.writeContract).not.toHaveBeenCalled();
+      expect(messages()).toEqual(["Cannot approve this proposal"]);
+    }
+  );
 
   test("approves a verified proposal on the app chain only", async () => {
     mocks.writeStatus = "idle";

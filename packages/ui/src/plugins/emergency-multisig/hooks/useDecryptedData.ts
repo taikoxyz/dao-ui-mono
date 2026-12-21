@@ -6,19 +6,24 @@ import type { ProposalMetadata, RawAction } from "@/utils/types";
 import { useDerivedWallet } from "../../../hooks/useDerivedWallet";
 import { RawActionListAbi } from "../artifacts/RawActionListAbi";
 
+/** The key opens none of the symmetric key copies, or it opens one but the payload does not decrypt or decode. */
+export type DecryptionFailure = "not-a-recipient" | "malformed";
+
 export function useDecryptedData(encryptedMetadata?: EncryptedProposalMetadata) {
   const { privateKey, publicKey } = useDerivedWallet();
   let privateMetadata: ProposalMetadata | null = null;
   let privateActions: readonly RawAction[] | null = null;
-  let error: Error | null = null;
+  let failure: DecryptionFailure | null = null;
   let privateRawActions: Uint8Array | null = null;
   let privateRawMetadata: string | null = null;
 
   // Attempt to decrypt
   if (privateKey && publicKey && encryptedMetadata) {
     const pubKeys = encryptedMetadata.encrypted.symmetricKeys.map((pk) => hexToUint8Array(pk));
+    let isRecipient = false;
     try {
       const proposalSymKey = decryptSymmetricKey(pubKeys, { privateKey, publicKey });
+      isRecipient = true;
       const result = decryptProposal(
         {
           metadata: encryptedMetadata.encrypted.metadata,
@@ -33,8 +38,8 @@ export function useDecryptedData(encryptedMetadata?: EncryptedProposalMetadata) 
       if (!decoded[0]) throw new Error("The actions parameter can't be recovered");
 
       privateActions = decoded[0];
-    } catch (err) {
-      error = err as Error;
+    } catch {
+      failure = isRecipient ? "malformed" : "not-a-recipient";
     }
   }
 
@@ -45,6 +50,6 @@ export function useDecryptedData(encryptedMetadata?: EncryptedProposalMetadata) 
       privateRawActions,
       privateRawMetadata,
     },
-    error,
+    failure,
   };
 }

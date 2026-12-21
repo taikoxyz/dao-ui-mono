@@ -1,4 +1,5 @@
 import type { ProposalIntegrity } from "../hooks/useProposal";
+import { COMMITMENT_ISSUE_TEXT } from "./commitments";
 
 export const UNVERIFIED_TITLE = "Unverified emergency proposal";
 
@@ -12,11 +13,19 @@ export function listCardText(
 ): { title: string; summary: string } {
   switch (integrity.status) {
     case "verified":
-      return { title: proposal.title, summary: proposal.summary };
+      return { title: proposal.title || "(No proposal title)", summary: proposal.summary };
     case "mismatch":
       return {
         title: UNVERIFIED_TITLE,
-        summary: "Does not match its onchain commitments. Do not approve. Open it for details.",
+        summary: integrity.issues.includes("check-failed")
+          ? `Do not approve. ${COMMITMENT_ISSUE_TEXT["check-failed"]}`
+          : "Does not match its onchain commitments. Do not approve. Open it for details.",
+      };
+    case "undecryptable":
+      return {
+        title: "Emergency proposal",
+        summary:
+          "Your key cannot decrypt this proposal. Only members whose key was registered when it was created can read it.",
       };
     case "checking":
       return {
