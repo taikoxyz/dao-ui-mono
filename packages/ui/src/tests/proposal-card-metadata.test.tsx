@@ -34,6 +34,9 @@ vi.mock("@/plugins/optimistic-proposals/hooks/useProposalVariantStatus", () => (
   useProposalStatus: () => ({ status: "active" }),
 }));
 vi.mock("@/plugins/optimistic-proposals/hooks/usePastSupply", () => ({ usePastSupply: () => BigInt(0) }));
+vi.mock("@/plugins/optimistic-proposals/hooks/useTokenPastVotes", () => ({
+  useTokenPastVotes: () => ({ votes: BigInt(0), status: { isLoading: false, isError: false } }),
+}));
 vi.mock("@/plugins/optimistic-proposals/hooks/useToken", () => ({ useToken: () => ({ symbol: "TAIKO" }) }));
 vi.mock("next/link", () => ({
   default: ({ href, children }: React.PropsWithChildren<{ href: string }>) => <a href={href}>{children}</a>,
