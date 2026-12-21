@@ -13,6 +13,7 @@ const EFFECTIVE_VOTING_POWER = 800_000_000n * TOKEN;
 const mocks = vi.hoisted(() => ({
   proposal: null as unknown,
   effectiveVotingPower: undefined as bigint | undefined,
+  thresholdReached: undefined as boolean | undefined,
 }));
 
 vi.mock("@/constants", async (importOriginal) => ({
@@ -37,11 +38,19 @@ vi.mock("@/plugins/optimistic-proposals/hooks/useProposalVariantStatus", () => (
     governanceSettingsLoaded: true,
   }),
 }));
-vi.mock("@/plugins/optimistic-proposals/hooks/useEffectiveVotingPower", () => ({
-  useEffectiveVotingPower: () => mocks.effectiveVotingPower,
+vi.mock("@/plugins/optimistic-proposals/hooks/useVetoState", () => ({
+  useVetoState: () => ({
+    effectiveVotingPower: mocks.effectiveVotingPower,
+    thresholdReached: mocks.thresholdReached,
+    isError: false,
+  }),
 }));
 // Total supply must no longer reach the cards: fail loudly if anything still reads it.
-vi.mock("@/plugins/optimistic-proposals/hooks/usePastSupply", () => ({ usePastSupply: () => SNAPSHOT_SUPPLY }));
+vi.mock("@/plugins/optimistic-proposals/hooks/usePastSupply", () => ({
+  usePastSupply: () => {
+    throw new Error(`usePastSupply (${SNAPSHOT_SUPPLY}) must not be read by the proposal cards`);
+  },
+}));
 vi.mock("@/plugins/optimistic-proposals/hooks/useToken", () => ({ useToken: () => ({ symbol: "TAIKO" }) }));
 vi.mock("next/link", () => ({
   default: ({ href, children }: React.PropsWithChildren<{ href: string }>) => <a href={href}>{children}</a>,
@@ -78,6 +87,7 @@ function proposalWithVetoes(vetoTally: bigint, minVetoRatio?: number) {
 let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  mocks.thresholdReached = undefined;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
   root = createRoot(container);
@@ -132,6 +142,16 @@ describe("ProposalCard veto progress", () => {
 
     expect(container.querySelector('[data-testid="vote-amount"]')?.textContent).toBe("40,000,000 / 800,000,000 TAIKO");
     expect(container.querySelector('[data-testid="vote-percentage"]')?.textContent).toBe("50");
+  });
+
+  test("turns the enhanced card's bar critical on the contract's verdict", () => {
+    mocks.proposal = proposalWithVetoes(0n, 100_000);
+    mocks.effectiveVotingPower = EFFECTIVE_VOTING_POWER;
+    mocks.thresholdReached = true;
+
+    act(() => root.render(<EnhancedProposalCard proposalIndex={0} />));
+
+    expect(container.querySelector('[style*="width"]')?.className).toContain("bg-critical-500");
   });
 
   test("fills the bar once vetoes reach the threshold", () => {

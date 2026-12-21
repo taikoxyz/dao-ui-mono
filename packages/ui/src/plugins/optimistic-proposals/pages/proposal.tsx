@@ -9,7 +9,7 @@ import { ProposalActions } from "@/components/proposalActions/proposalActions";
 import { CardResources } from "@/components/proposal/cardResources";
 import { Address } from "viem";
 import { useToken } from "../hooks/useToken";
-import { useEffectiveVotingPower } from "../hooks/useEffectiveVotingPower";
+import { useVetoState } from "../hooks/useVetoState";
 import { ElseIf, If, Then } from "@/components/if";
 import { AlertCard, ProposalStatus, Heading, Button, Spinner } from "@aragon/ods";
 import Link from "next/link";
@@ -58,7 +58,7 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
     isOptimistic: true,
     isEmergency: false,
   });
-  const effectiveVotingPower = useEffectiveVotingPower(proposal);
+  const vetoState = useVetoState(proposal);
 
   const { isEmergency } = useProposalStatus(proposal);
 
@@ -175,7 +175,9 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
                       </div>
                       <CommunityVetoStage
                         vetoCount={proposal?.vetoTally ?? BigInt(0)}
-                        effectiveVotingPower={effectiveVotingPower}
+                        effectiveVotingPower={vetoState.effectiveVotingPower}
+                        thresholdReached={vetoState.thresholdReached}
+                        votingPowerError={vetoState.isError}
                         minVetoRatio={proposal?.parameters.minVetoRatio}
                         status={getCommunityVetoStatus()}
                         startDate={Number(proposal?.parameters.vetoStartDate ?? 0) * 1000}

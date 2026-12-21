@@ -1,28 +1,16 @@
 import { useState, useEffect } from "react";
 import { OptimisticProposal } from "@/plugins/optimistic-proposals/utils/types";
 import { ProposalStatus } from "@aragon/ods";
-import { PUB_TAIKO_BRIDGE_ADDRESS } from "@/constants";
-import { useTokenPastVotes } from "./useTokenPastVotes";
 import { useGovernanceSettings } from "./useGovernanceSettings";
-import { usePastSupply } from "./usePastSupply";
+import { useVetoState } from "./useVetoState";
 
 export const useProposalVariantStatus = (proposal: OptimisticProposal) => {
   const [status, setStatus] = useState({ variant: "", label: "" });
-  const pastSupply = usePastSupply(proposal?.parameters.snapshotTimestamp ?? BigInt(0));
-  const { votes: bridgedBalance } = useTokenPastVotes(
-    PUB_TAIKO_BRIDGE_ADDRESS,
-    proposal?.parameters.snapshotTimestamp ?? BigInt(0)
-  );
+  // The onchain verdict, so the tag always agrees with the contract and with the veto card.
+  const { thresholdReached: isVetoed } = useVetoState(proposal);
 
   useEffect(() => {
-    if (!proposal || !proposal?.parameters || !pastSupply || typeof bridgedBalance === "undefined") return;
-
-    const effectiveSupply = proposal.parameters.unavailableL2 ? pastSupply - bridgedBalance : pastSupply;
-    const minVetoVotingPower = (effectiveSupply * BigInt(proposal.parameters.minVetoRatio)) / BigInt(1_000_000);
-
-    // Ensure vetoTally is treated as BigInt (it might be undefined or null)
-    const vetoTally = proposal.vetoTally ? BigInt(proposal.vetoTally) : BigInt(0);
-    const isVetoed = vetoTally >= minVetoVotingPower;
+    if (!proposal || !proposal?.parameters || isVetoed === undefined) return;
 
     setStatus(
       isVetoed
@@ -33,40 +21,21 @@ export const useProposalVariantStatus = (proposal: OptimisticProposal) => {
             ? { variant: "primary", label: "Executed" }
             : { variant: "success", label: "Executable" }
     );
-  }, [
-    proposal?.vetoTally,
-    proposal?.active,
-    proposal?.executed,
-    proposal?.parameters?.minVetoRatio,
-    proposal?.parameters?.unavailableL2,
-    pastSupply,
-    bridgedBalance,
-    proposal,
-  ]);
+  }, [proposal?.active, proposal?.executed, isVetoed, proposal]);
 
   return status;
 };
 
 export const useProposalStatus = (proposal: OptimisticProposal | null) => {
   const [status, setStatus] = useState<ProposalStatus>();
-  const pastSupply = usePastSupply(proposal?.parameters?.snapshotTimestamp ?? BigInt(0));
   const { governanceSettings } = useGovernanceSettings();
-  const { votes: bridgedBalance } = useTokenPastVotes(
-    PUB_TAIKO_BRIDGE_ADDRESS,
-    proposal?.parameters?.snapshotTimestamp ?? BigInt(0)
-  );
+  // The onchain verdict, so the status always agrees with the contract and with the veto card.
+  const { thresholdReached: isVetoed } = useVetoState(proposal);
 
   useEffect(() => {
-    if (!proposal || !proposal?.parameters || !pastSupply || typeof bridgedBalance === "undefined") {
+    if (!proposal || !proposal?.parameters || isVetoed === undefined) {
       return;
     }
-
-    const effectiveSupply = proposal.parameters.unavailableL2 ? pastSupply - bridgedBalance : pastSupply;
-    const minVetoVotingPower = (effectiveSupply * BigInt(proposal.parameters.minVetoRatio)) / BigInt(1_000_000);
-
-    // Ensure vetoTally is treated as BigInt (it might be undefined or null)
-    const vetoTally = proposal.vetoTally ? BigInt(proposal.vetoTally) : BigInt(0);
-    const isVetoed = vetoTally >= minVetoVotingPower;
 
     setStatus(
       isVetoed
@@ -77,16 +46,7 @@ export const useProposalStatus = (proposal: OptimisticProposal | null) => {
             ? ProposalStatus.EXECUTED
             : ProposalStatus.ACCEPTED
     );
-  }, [
-    proposal?.vetoTally,
-    proposal?.active,
-    proposal?.executed,
-    proposal?.parameters?.minVetoRatio,
-    proposal?.parameters?.unavailableL2,
-    pastSupply,
-    bridgedBalance,
-    proposal,
-  ]);
+  }, [proposal?.active, proposal?.executed, isVetoed, proposal]);
 
   const isEmergency = !!proposal && proposal.parameters.vetoStartDate === proposal.parameters.vetoEndDate;
   const isPastEndDate = !!proposal && proposal.parameters.vetoEndDate * 1000n < Date.now();

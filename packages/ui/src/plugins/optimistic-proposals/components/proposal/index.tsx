@@ -5,7 +5,7 @@ import { PleaseWaitSpinner } from "@/components/please-wait";
 import { useProposalStatus } from "../../hooks/useProposalVariantStatus";
 import { useAccount } from "wagmi";
 import { isAddressEqual, zeroAddress } from "viem";
-import { useEffectiveVotingPower } from "../../hooks/useEffectiveVotingPower";
+import { useVetoState } from "../../hooks/useVetoState";
 import { getVetoProgress } from "../../utils/veto-progress";
 import { useToken } from "../../hooks/useToken";
 import { PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
@@ -25,7 +25,7 @@ export default function ProposalCard(props: ProposalInputs) {
   const { address } = useAccount();
   const { proposal, proposalFetchStatus, vetoes } = useProposalVeto(props.proposalIndex);
 
-  const effectiveVotingPower = useEffectiveVotingPower(proposal);
+  const { effectiveVotingPower, thresholdReached: contractReached } = useVetoState(proposal);
 
   const { symbol: tokenSymbol } = useToken();
 
@@ -73,7 +73,8 @@ export default function ProposalCard(props: ProposalInputs) {
   const { progressPercentage } = getVetoProgress(
     proposal.vetoTally ?? 0n,
     effectiveVotingPower,
-    proposal.parameters.minVetoRatio
+    proposal.parameters.minVetoRatio,
+    contractReached
   );
 
   return (

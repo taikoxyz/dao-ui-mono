@@ -18,6 +18,10 @@ interface CommunityVetoStageProps {
   effectiveVotingPower?: bigint;
   /** The proposal's minimum veto ratio in parts per million; undefined until the proposal loads. */
   minVetoRatio?: number;
+  /** isMinVetoRatioReached from the contract; decides "threshold reached" when known. */
+  thresholdReached?: boolean;
+  /** Reading voting power from the plugin failed. */
+  votingPowerError?: boolean;
   status: "active" | "passed" | "defeated" | "executed" | "pending";
   startDate?: number;
   endDate?: number;
@@ -34,6 +38,8 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
   vetoCount,
   effectiveVotingPower,
   minVetoRatio,
+  thresholdReached: contractReached,
+  votingPowerError = false,
   status,
   startDate,
   endDate,
@@ -46,8 +52,15 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
   snapshotBlock,
 }) => {
   const durationLabel = formatVetoDurationLabel(startDate, endDate);
-  const { loaded, requiredToVeto, thresholdPercentage, vetoPercentage, progressPercentage, thresholdReached } =
-    getVetoProgress(vetoCount, effectiveVotingPower, minVetoRatio);
+  const {
+    loaded,
+    requiredToVeto,
+    thresholdPercentage,
+    vetoPercentage,
+    remainingPercentage,
+    progressPercentage,
+    thresholdReached,
+  } = getVetoProgress(vetoCount, effectiveVotingPower, minVetoRatio, contractReached);
   const thresholdLabel = thresholdPercentage === undefined ? "-" : `${thresholdPercentage}%`;
   const vetoPercentageLabel = vetoPercentage === undefined ? "-" : `${vetoPercentage.toFixed(2)}%`;
 
@@ -112,8 +125,10 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
                     {status === "active" &&
                       !thresholdReached &&
                       (loaded
-                        ? `${((thresholdPercentage ?? 0) - (vetoPercentage ?? 0)).toFixed(2)}% more vetoes needed`
-                        : "Loading voting power...")}
+                        ? `${(remainingPercentage ?? 0).toFixed(2)}% more vetoes needed`
+                        : votingPowerError
+                          ? "Voting power could not be loaded"
+                          : "Loading voting power...")}
                     {status === "pending" && "Veto period has not started yet"}
                   </p>
                   {status === "active" && timeRemaining > 0 && (
@@ -184,7 +199,7 @@ export const CommunityVetoStage: FC<CommunityVetoStageProps> = ({
                   <div className="col-span-2 rounded-lg bg-neutral-50 p-3 sm:col-span-1">
                     <p className="mb-1 text-xs text-neutral-500">Total Voting Power</p>
                     <p className="text-lg font-semibold text-neutral-900">
-                      {effectiveVotingPower ? compactNumber(formatUnits(effectiveVotingPower, 18)) : "-"}
+                      {effectiveVotingPower === undefined ? "-" : compactNumber(formatUnits(effectiveVotingPower, 18))}
                     </p>
                     <p className="text-xs text-neutral-600">{tokenSymbol}</p>
                   </div>

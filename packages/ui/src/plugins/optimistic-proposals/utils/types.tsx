@@ -24,6 +24,8 @@ export type OptimisticProposalParameters = {
 };
 
 export type OptimisticProposal = {
+  /** The full onchain proposal id; `index` is derived from it. */
+  id: bigint;
   index: number;
   active: boolean;
   executed: boolean;

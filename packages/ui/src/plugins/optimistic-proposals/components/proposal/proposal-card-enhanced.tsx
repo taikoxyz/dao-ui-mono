@@ -5,7 +5,7 @@ import { PleaseWaitSpinner } from "@/components/please-wait";
 import { useProposalStatus } from "../../hooks/useProposalVariantStatus";
 import { getPhaseIcon, getPhaseTag } from "../../utils/proposal-phase-tag";
 import { isAddressEqual, zeroAddress } from "viem";
-import { useEffectiveVotingPower } from "../../hooks/useEffectiveVotingPower";
+import { useVetoState } from "../../hooks/useVetoState";
 import { getVetoProgress } from "../../utils/veto-progress";
 import { PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { IGqlProposalMixin } from "@/utils/gql/types";
@@ -26,7 +26,7 @@ type ProposalInputs = {
 export default function EnhancedProposalCard(props: ProposalInputs) {
   const { proposal, proposalFetchStatus } = useProposalVeto(props.proposalIndex);
 
-  const effectiveVotingPower = useEffectiveVotingPower(proposal);
+  const { effectiveVotingPower, thresholdReached: contractReached } = useVetoState(proposal);
 
   const {
     status: proposalStatus,
@@ -83,7 +83,8 @@ export default function EnhancedProposalCard(props: ProposalInputs) {
   const { thresholdPercentage, vetoPercentage, progressPercentage, thresholdReached } = getVetoProgress(
     proposal?.vetoTally ?? 0n,
     effectiveVotingPower,
-    proposal?.parameters.minVetoRatio
+    proposal?.parameters.minVetoRatio,
+    contractReached
   );
 
   const getProposalTypeIcon = () => {
