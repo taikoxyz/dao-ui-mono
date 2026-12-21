@@ -1,4 +1,3 @@
-import { type useProposal } from "@/plugins/multisig/hooks/useProposal";
 import ProposalHeader from "@/plugins/multisig/components/proposal/header";
 import { Spinner } from "@aragon/ods";
 import { useProposalApprove } from "@/plugins/multisig/hooks/useProposalApprove";
@@ -21,6 +20,7 @@ import {
   useAccountEncryptionStatus,
 } from "@/plugins/security-council/hooks/useAccountEncryptionStatus";
 import { ProposalL2Execution } from "@/components/l2Execution/ProposalL2Execution";
+import { withMetadataPlaceholders } from "@/utils/proposalLoading";
 
 export default function ProposalDetail({ id: proposalId }: { id: string }) {
   const { isConnected, address } = useAccount();
@@ -41,8 +41,6 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
   } = useProposalApprove(proposalId);
 
   const { executeProposal, canExecute, isConfirming: isConfirmingExecution } = useProposalExecute(proposalId);
-
-  const showProposalLoading = getShowProposalLoading(proposal, proposalFetchStatus);
 
   const { data: gqlProposal } = useGqlProposalSingle({
     proposalId: proposalId,
@@ -124,7 +122,7 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
     );
   }
 
-  if (!proposal || showProposalLoading) {
+  if (!proposal) {
     return (
       <section className="flex min-h-[60vh] w-full flex-col items-center justify-center gap-y-4">
         <Spinner size="xl" variant="neutral" />
@@ -135,7 +133,7 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
 
   return (
     <section className="flex w-screen min-w-full max-w-full flex-col items-center">
-      <ProposalHeader proposalId={proposalId} proposal={proposal} />
+      <ProposalHeader proposalId={proposalId} proposal={withMetadataPlaceholders(proposal, proposalFetchStatus)} />
       <div className="mx-auto w-full max-w-screen-xl px-4 py-6 md:px-16 md:pb-20 md:pt-10">
         <div className="flex w-full flex-col gap-x-12 gap-y-6 md:flex-row">
           <div className="flex flex-col gap-y-6 md:w-[63%] md:shrink-0">
@@ -190,15 +188,4 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
       </div>
     </section>
   );
-}
-
-function getShowProposalLoading(
-  proposal: ReturnType<typeof useProposal>["proposal"],
-  status: ReturnType<typeof useProposal>["status"]
-) {
-  if (!proposal && status.proposalLoading) return true;
-  else if (status.metadataLoading && !status.metadataError) return true;
-  else if (!proposal?.title && !status.metadataError) return true;
-
-  return false;
 }

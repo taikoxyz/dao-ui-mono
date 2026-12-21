@@ -9,6 +9,7 @@ import { OptimisticTokenVotingPluginAbi } from "../artifacts/OptimisticTokenVoti
 import { parseProposalId } from "../utils/proposal-id";
 import { getLogsUntilNow } from "@/utils/evm";
 import { useQuery } from "@tanstack/react-query";
+import { sanitizeProposalMetadata } from "@/utils/proposalMetadata";
 
 const ProposalCreatedEvent = getAbiItem({
   abi: OptimisticTokenVotingPluginAbi,
@@ -45,7 +46,12 @@ export function useProposal(proposalId?: bigint, autoRefresh = false) {
     error: metadataError,
   } = useMetadata<ProposalMetadata>(metadataUri);
 
-  const proposal = arrangeProposalData(proposalId, proposalResult, proposalCreationEvent, metadataContent);
+  const proposal = arrangeProposalData(
+    proposalId,
+    proposalResult,
+    proposalCreationEvent,
+    sanitizeProposalMetadata(metadataContent)
+  );
 
   return {
     proposal,
@@ -56,7 +62,8 @@ export function useProposal(proposalId?: bigint, autoRefresh = false) {
       proposalError,
       metadataReady: !metadataError && !metadataLoading && !!metadataContent,
       metadataLoading,
-      metadataError: metadataError !== undefined,
+      // react-query reports no error as null, so compare truthiness, not against undefined.
+      metadataError: !!metadataError,
     },
   };
 }

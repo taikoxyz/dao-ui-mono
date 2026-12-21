@@ -8,6 +8,7 @@ import { isAddressEqual, zeroAddress } from "viem";
 import { usePastSupply } from "../../hooks/usePastSupply";
 import { PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { IGqlProposalMixin } from "@/utils/gql/types";
+import { getProposalCardView } from "@/utils/proposalLoading";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 
@@ -42,13 +43,13 @@ export default function EnhancedProposalCard(props: ProposalInputs) {
     governanceSettingsLoaded,
   });
   const phaseIcon = getPhaseIcon(phaseTag.variant);
-  const showLoading = getShowProposalLoading(proposal, proposalFetchStatus);
+  const view = getProposalCardView(proposal, proposalFetchStatus);
   const prefix = props.linkPrefix ? props.linkPrefix + "/" : "";
 
   const isEmergency = isAddressEqual(props.gqlProposal?.creator ?? zeroAddress, PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS);
   const isStandard = isAddressEqual(props.gqlProposal?.creator ?? zeroAddress, PUB_MULTISIG_PLUGIN_ADDRESS);
 
-  if (!proposal && showLoading) {
+  if (view === "loading-proposal" || !proposal) {
     return (
       <section className="w-full">
         <Card className="p-6">
@@ -56,7 +57,7 @@ export default function EnhancedProposalCard(props: ProposalInputs) {
         </Card>
       </section>
     );
-  } else if (!proposal?.title && !proposal?.summary) {
+  } else if (view === "loading-metadata") {
     return (
       <Link href={`${prefix}#/proposals/${props.proposalIndex}`} className="w-full">
         <Card className="p-6">
@@ -64,7 +65,7 @@ export default function EnhancedProposalCard(props: ProposalInputs) {
         </Card>
       </Link>
     );
-  } else if (proposalFetchStatus.metadataReady && !proposal?.title) {
+  } else if (view === "metadata-unavailable") {
     return (
       <Link href={`${prefix}#/proposals/${props.proposalIndex}`} className="w-full">
         <Card className="p-6">
@@ -216,15 +217,4 @@ export default function EnhancedProposalCard(props: ProposalInputs) {
       </Card>
     </Link>
   );
-}
-
-function getShowProposalLoading(
-  proposal: ReturnType<typeof useProposalVeto>["proposal"],
-  status: ReturnType<typeof useProposalVeto>["proposalFetchStatus"]
-) {
-  if (!proposal || status.proposalLoading) return true;
-  else if (status.metadataLoading && !status.metadataError) return true;
-  else if (!proposal?.title && !status.metadataError) return true;
-
-  return false;
 }

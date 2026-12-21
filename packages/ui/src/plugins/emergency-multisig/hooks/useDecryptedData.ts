@@ -19,9 +19,13 @@ export function useDecryptedData(encryptedMetadata?: EncryptedProposalMetadata) 
 
   // Attempt to decrypt
   if (privateKey && publicKey && encryptedMetadata) {
-    const pubKeys = encryptedMetadata.encrypted.symmetricKeys.map((pk) => hexToUint8Array(pk));
+    // Everything below reads an untrusted IPFS payload, so any error must fail closed instead of throwing during render.
+    // A key list that cannot be parsed counts as malformed: the viewer's copy cannot be tried, and the payload is unverifiable.
     let isRecipient = false;
+    let keysParsed = false;
     try {
+      const pubKeys = encryptedMetadata.encrypted.symmetricKeys.map((pk) => hexToUint8Array(pk));
+      keysParsed = true;
       const proposalSymKey = decryptSymmetricKey(pubKeys, { privateKey, publicKey });
       isRecipient = true;
       const result = decryptProposal(
@@ -38,8 +42,9 @@ export function useDecryptedData(encryptedMetadata?: EncryptedProposalMetadata) 
       if (!decoded[0]) throw new Error("The actions parameter can't be recovered");
 
       privateActions = decoded[0];
-    } catch {
-      failure = isRecipient ? "malformed" : "not-a-recipient";
+    } catch (error: unknown) {
+      failure = isRecipient || !keysParsed ? "malformed" : "not-a-recipient";
+      if (failure === "malformed") console.debug("Emergency proposal payload is malformed", error);
     }
   }
 

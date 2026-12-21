@@ -12,6 +12,7 @@ import { PUB_CHAIN, PUB_MULTISIG_PLUGIN_ADDRESS, PUB_SUBGRAPH_URL } from "@/cons
 import { useMetadata } from "@/hooks/useMetadata";
 import { useQuery } from "@tanstack/react-query";
 import { ApolloClient, InMemoryCache, gql } from "@apollo/client";
+import { sanitizeProposalMetadata } from "@/utils/proposalMetadata";
 
 export function useProposal(proposalId: string, autoRefresh = false) {
   const { data: blockNumber } = useBlockNumber({ watch: true });
@@ -47,7 +48,7 @@ export function useProposal(proposalId: string, autoRefresh = false) {
     error: metadataError,
   } = useMetadata<ProposalMetadata>(proposalData?.metadataUri);
 
-  const proposal = arrangeProposalData(proposalData, proposalCreationEvent, metadataContent);
+  const proposal = arrangeProposalData(proposalData, proposalCreationEvent, sanitizeProposalMetadata(metadataContent));
 
   return {
     proposal,
@@ -58,7 +59,8 @@ export function useProposal(proposalId: string, autoRefresh = false) {
       proposalError,
       metadataReady: !metadataError && !metadataLoading && !!metadataContent,
       metadataLoading,
-      metadataError: metadataError !== undefined,
+      // react-query reports no error as null, so compare truthiness, not against undefined.
+      metadataError: !!metadataError,
     },
   };
 }

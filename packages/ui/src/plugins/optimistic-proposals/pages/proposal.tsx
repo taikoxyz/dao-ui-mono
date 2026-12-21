@@ -1,4 +1,3 @@
-import type { useProposal } from "@/plugins/optimistic-proposals/hooks/useProposal";
 import ProposalHeader from "@/plugins/optimistic-proposals/components/proposal/header";
 import { useProposalVeto } from "@/plugins/optimistic-proposals/hooks/useProposalVeto";
 import { useProposalExecute } from "@/plugins/optimistic-proposals/hooks/useProposalExecute";
@@ -25,6 +24,7 @@ import { CommunityVetoStage } from "../components/vote/community-veto-stage";
 import { useRouter } from "next/router";
 import { useWeb3Modal } from "@web3modal/wagmi/react";
 import { ProposalL2Execution } from "@/components/l2Execution/ProposalL2Execution";
+import { withMetadataPlaceholders } from "@/utils/proposalLoading";
 
 const ZERO = BigInt(0);
 
@@ -49,7 +49,6 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
   const { proposalId } = useProposalId(proposalIdx);
   const { executeProposal, canExecute, isConfirming: isConfirmingExecution } = useProposalExecute(proposalIdx);
 
-  const showProposalLoading = getShowProposalLoading(proposal, proposalFetchStatus);
   const { status: proposalStatus } = useProposalStatus(proposal!);
 
   const { data: gqlProposal } = useGqlProposalSingle({
@@ -95,11 +94,15 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
   const delegatingToSomeoneElse = !!delegatesTo && delegatesTo !== address && delegatesTo !== ADDRESS_ZERO;
   const delegatedToZero = !!delegatesTo && delegatesTo === ADDRESS_ZERO;
   const hasActionsToExecute = !!proposal?.actions.length;
-  const executeButtonLabel = !hasActionsToExecute ? "No actions to execute" : isConnected ? "Execute proposal" : "Connect wallet";
+  const executeButtonLabel = !hasActionsToExecute
+    ? "No actions to execute"
+    : isConnected
+      ? "Execute proposal"
+      : "Connect wallet";
   const executeButtonDisabled = !hasActionsToExecute || (isConnected && !canExecute);
   const onExecuteClick = isConnected ? executeProposal : () => open();
 
-  if (!proposal || showProposalLoading) {
+  if (!proposal) {
     return (
       <section className="flex min-h-[60vh] w-full flex-col items-center justify-center gap-y-4">
         <Spinner size="xl" variant="neutral" />
@@ -110,7 +113,11 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
 
   return (
     <section className="flex w-screen min-w-full max-w-full flex-col items-center">
-      <ProposalHeader gqlProposal={relatedProposal} proposalIdx={proposalIdx} proposal={proposal} />
+      <ProposalHeader
+        gqlProposal={relatedProposal}
+        proposalIdx={proposalIdx}
+        proposal={withMetadataPlaceholders(proposal, proposalFetchStatus)}
+      />
 
       <div className="mx-auto w-full max-w-screen-xl px-4 py-6 md:px-16 md:pb-20 md:pt-10">
         <div className="flex w-full flex-col gap-x-12 gap-y-6 md:flex-row">
@@ -297,14 +304,3 @@ const NoVetoPowerWarning = ({
     />
   );
 };
-
-function getShowProposalLoading(
-  proposal: ReturnType<typeof useProposal>["proposal"],
-  status: ReturnType<typeof useProposal>["status"]
-) {
-  if (!proposal && status.proposalLoading) return true;
-  else if (status.metadataLoading && !status.metadataError) return true;
-  else if (!proposal?.title && !status.metadataError) return true;
-
-  return false;
-}

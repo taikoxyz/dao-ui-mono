@@ -164,6 +164,25 @@ describe("emergency ProposalCard", () => {
     expect(container.textContent).not.toContain("Your key cannot decrypt");
   });
 
+  test.each([
+    ["an odd-length symmetric key", (keys: string[]) => ({ symmetricKeys: [...keys, "0x123"] })],
+    ["a non-hex symmetric key", (keys: string[]) => ({ symmetricKeys: ["0xzz", ...keys] })],
+    ["a missing symmetric key list", () => ({ symmetricKeys: undefined })],
+  ])("flags a payload with %s as unverified instead of crashing", async (_label, tamper) => {
+    const viewer = generateKeyPair();
+    const { payload, onchain } = await createProposal([viewer.publicKey]);
+    mocks.proposal = onchain;
+    mocks.fetchPayload = () =>
+      Promise.resolve({ encrypted: { ...payload.encrypted, ...tamper(payload.encrypted.symmetricKeys) } });
+    mocks.viewerKeys = viewer;
+
+    await renderCard();
+
+    expect(container.querySelector("h4")?.textContent).toBe("Unverified emergency proposal");
+    expect(container.textContent).toContain("could not be verified against its onchain commitments");
+    expect(container.textContent).not.toContain(TITLE);
+  });
+
   test("shows a loading state while the encrypted payload is being fetched", async () => {
     const viewer = generateKeyPair();
     const { onchain } = await createProposal([viewer.publicKey]);

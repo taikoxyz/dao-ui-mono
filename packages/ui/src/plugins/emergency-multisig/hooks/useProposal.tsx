@@ -15,6 +15,7 @@ import { useDecryptedData, type DecryptionFailure } from "./useDecryptedData";
 import { useIpfsJsonData } from "@/hooks/useMetadata";
 import { getContentCid } from "@/utils/ipfs";
 import { checkEmergencyCommitments, type CommitmentIssue } from "../utils/commitments";
+import { sanitizeProposalMetadata } from "@/utils/proposalMetadata";
 
 /**
  * Whether the decrypted payload matches the proposal's onchain commitments.
@@ -72,7 +73,8 @@ export function useProposal(proposalId: string, autoRefresh = false) {
   const proposal = arrangeProposalData(
     proposalData,
     (privateActions ?? undefined) as any,
-    privateMetadata ?? undefined
+    // A payload can match its commitments and still be off-shape; only the displayed copy is sanitized.
+    privateMetadata ? sanitizeProposalMetadata(privateMetadata) : undefined
   );
 
   return {
