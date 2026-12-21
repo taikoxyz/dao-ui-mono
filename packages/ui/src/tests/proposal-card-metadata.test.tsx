@@ -22,7 +22,15 @@ vi.mock("@/constants", async (importOriginal) => ({
   PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS: "0x00000000000000000000000000000000000000e1",
   PUB_MULTISIG_PLUGIN_ADDRESS: "0x00000000000000000000000000000000000000e2",
 }));
-vi.mock("wagmi", () => ({ useAccount: () => ({ address: undefined }) }));
+// The optimistic card also reads veto state from the plugin; these stay loading, which this test ignores.
+vi.mock("wagmi", () => ({
+  useAccount: () => ({ address: undefined }),
+  useConfig: () => ({}),
+  useReadContracts: () => ({ data: undefined, isSuccess: false, isError: false }),
+}));
+vi.mock("@/plugins/optimistic-proposals/hooks/useGovernanceSettings", () => ({
+  useGovernanceSettings: () => ({ governanceSettings: {}, error: null }),
+}));
 vi.mock("@/plugins/multisig/hooks/useProposalApprove", () => ({
   useProposalApprove: () => ({ proposal: mocks.proposal, proposalFetchStatus: mocks.status, approvals: [] }),
 }));
