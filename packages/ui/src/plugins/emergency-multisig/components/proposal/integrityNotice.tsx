@@ -10,7 +10,16 @@ export const IntegrityNotice: React.FC<{ integrity: ProposalIntegrity }> = ({ in
   if (integrity.status === "checking") {
     return <AlertInline variant="info" message="Checking the decrypted proposal against its onchain commitments…" />;
   }
-  if (integrity.status === "unavailable") {
+  if (integrity.status === "undecryptable") {
+    return (
+      <AlertCard
+        variant="warning"
+        message="Your account cannot decrypt this proposal"
+        description="Each emergency proposal is encrypted for the keys that council members had registered when it was created. Your key is not one of them, so the description and actions stay hidden and approval is disabled."
+      />
+    );
+  }
+  if (integrity.status === "loading" || integrity.status === "unavailable") {
     return (
       <AlertInline
         variant="info"

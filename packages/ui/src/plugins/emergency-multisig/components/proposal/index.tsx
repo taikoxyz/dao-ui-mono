@@ -7,21 +7,17 @@ import { useProposalStatus } from "../../hooks/useProposalVariantStatus";
 import { useAccount } from "wagmi";
 import { listCardText } from "@/plugins/emergency-multisig/utils/integrityDisplay";
 
-const DEFAULT_PROPOSAL_METADATA_TITLE = "(No proposal title)";
-const DEFAULT_PROPOSAL_METADATA_SUMMARY = "(The metadata of the proposal is not available)";
-
 type ProposalInputs = {
   proposalId: bigint;
 };
 
 export default function ProposalCard(props: ProposalInputs) {
   const { address } = useAccount();
-  const { proposal, proposalFetchStatus, approvals, integrity } = useProposalApprove(props.proposalId.toString());
+  const { proposal, approvals, integrity } = useProposalApprove(props.proposalId.toString());
   const proposalStatus = useProposalStatus(proposal!);
-  const showLoading = getShowProposalLoading(proposal, proposalFetchStatus);
   const hasApproved = approvals?.some((veto) => veto.approver === address);
 
-  if (!proposal && showLoading) {
+  if (!proposal) {
     return (
       <section className="w-full">
         <Card className="p-6">
@@ -29,31 +25,11 @@ export default function ProposalCard(props: ProposalInputs) {
         </Card>
       </section>
     );
-  } else if (!proposal?.title && !proposal?.summary) {
-    // We have the proposal but no metadata yet
+  } else if (integrity.status === "loading") {
     return (
       <Link href={`/plugins/emergency-council/#/proposals/${props.proposalId}`} className="w-full">
         <Card className="p-6">
           <PleaseWaitSpinner fullMessage="Loading metadata..." />
-          <div>
-            <p className="pt-2 text-sm text-neutral-400">
-              Note: If your public key was not registered before the proposal was created, you will not be able to
-              decrypt the proposal details.
-            </p>
-          </div>
-        </Card>
-      </Link>
-    );
-  } else if (proposalFetchStatus.metadataReady && !proposal?.title) {
-    return (
-      <Link href={`/plugins/emergency-council/#/proposals/${props.proposalId}`} className="w-full">
-        <Card className="p-6">
-          <div className="xl:4/5 overflow-hidden text-ellipsis text-nowrap pr-4 md:w-7/12 lg:w-3/4">
-            <h4 className="mb-1 line-clamp-1 text-lg text-neutral-300">
-              {Number(props.proposalId) + 1} - {DEFAULT_PROPOSAL_METADATA_TITLE}
-            </h4>
-            <p className="line-clamp-3 text-base text-neutral-300">{DEFAULT_PROPOSAL_METADATA_SUMMARY}</p>
-          </div>
         </Card>
       </Link>
     );
@@ -81,15 +57,4 @@ export default function ProposalCard(props: ProposalInputs) {
       type={"approvalThreshold"}
     />
   );
-}
-
-function getShowProposalLoading(
-  proposal: ReturnType<typeof useProposalApprove>["proposal"],
-  status: ReturnType<typeof useProposalApprove>["proposalFetchStatus"]
-) {
-  if (!proposal || status.proposalLoading) return true;
-  else if (status.metadataLoading && !status.metadataError) return true;
-  else if (!proposal?.title && !status.metadataError) return true;
-
-  return false;
 }

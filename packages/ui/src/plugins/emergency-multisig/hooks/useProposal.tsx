@@ -18,13 +18,17 @@ import { checkEmergencyCommitments, type CommitmentIssue } from "../utils/commit
 
 /**
  * Whether the decrypted payload matches the proposal's onchain commitments.
- *  - unavailable: nothing decrypted (not a signer, not signed in, or still loading)
- *  - checking:    decrypted, verification in flight
- *  - verified:    actions, metadata and destination plugin all match
- *  - mismatch:    something differs; the displayed payload must not be trusted
+ *  - loading:       the encrypted payload is still being fetched
+ *  - unavailable:   nothing decrypted (not signed in, or the payload could not be fetched)
+ *  - undecryptable: the payload is not encrypted for this account's key
+ *  - checking:      decrypted, verification in flight
+ *  - verified:      actions, metadata and destination plugin all match
+ *  - mismatch:      something differs; the displayed payload must not be trusted
  */
 export type ProposalIntegrity =
+  | { status: "loading" }
   | { status: "unavailable" }
+  | { status: "undecryptable" }
   | { status: "checking" }
   | { status: "verified" }
   | { status: "mismatch"; issues: CommitmentIssue[] };
@@ -33,12 +37,7 @@ export function useProposal(proposalId: string, autoRefresh = false) {
   const { data: blockNumber } = useBlockNumber({ watch: true });
 
   // Proposal onchain data
-  const {
-    data: proposalResult,
-    error: proposalError,
-    fetchStatus: proposalFetchStatus,
-    refetch: proposalRefetch,
-  } = useReadContract({
+  const { data: proposalResult, refetch: proposalRefetch } = useReadContract({
     address: PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS,
     abi: EmergencyMultisigPluginAbi,
     functionName: "getProposal",
@@ -53,16 +52,22 @@ export function useProposal(proposalId: string, autoRefresh = false) {
   }, [blockNumber, proposalRefetch, autoRefresh]);
 
   // JSON data
-  const {
-    data: encryptedProposalData,
-    isLoading: metadataLoading,
-    error: metadataError,
-  } = useIpfsJsonData<EncryptedProposalMetadata>(proposalData?.encryptedPayloadUri);
+  const { data: encryptedProposalData, isLoading: payloadLoading } = useIpfsJsonData<EncryptedProposalMetadata>(
+    proposalData?.encryptedPayloadUri
+  );
 
   // Decrypt metadata and actions
-  const { privateActions, privateMetadata, raw: rawPrivateData } = useDecryptedData(encryptedProposalData);
+  const {
+    privateActions,
+    privateMetadata,
+    raw: rawPrivateData,
+    error: decryptionError,
+  } = useDecryptedData(encryptedProposalData);
 
-  const integrity = useCommitmentIntegrity(proposalId, proposalData, privateActions, rawPrivateData);
+  const integrity = useCommitmentIntegrity(proposalId, proposalData, privateActions, rawPrivateData, {
+    payloadLoading,
+    decryptionFailed: decryptionError !== null,
+  });
 
   const proposal = arrangeProposalData(
     proposalData,
@@ -75,14 +80,6 @@ export function useProposal(proposalId: string, autoRefresh = false) {
     integrity,
     rawPrivateData,
     refetch: proposalRefetch,
-    status: {
-      proposalReady: proposalFetchStatus === "idle",
-      proposalLoading: proposalFetchStatus === "fetching",
-      proposalError,
-      metadataReady: !metadataError && !metadataLoading && !!privateMetadata,
-      metadataLoading,
-      metadataError: metadataError !== undefined,
-    },
   };
 }
 
@@ -90,7 +87,8 @@ function useCommitmentIntegrity(
   proposalId: string,
   proposalData: ReturnType<typeof decodeProposalResultData>,
   privateActions: readonly RawAction[] | null,
-  raw: { privateRawActions: Uint8Array | null; privateRawMetadata: string | null }
+  raw: { privateRawActions: Uint8Array | null; privateRawMetadata: string | null },
+  { payloadLoading, decryptionFailed }: { payloadLoading: boolean; decryptionFailed: boolean }
 ): ProposalIntegrity {
   const { privateRawActions, privateRawMetadata } = raw;
   const ready = !!proposalData && !!privateActions && !!privateRawActions && privateRawMetadata !== null;
@@ -125,6 +123,8 @@ function useCommitmentIntegrity(
     retry: false,
   });
 
+  if (payloadLoading) return { status: "loading" };
+  if (decryptionFailed) return { status: "undecryptable" };
   if (!ready) return { status: "unavailable" };
   // checkEmergencyCommitments never throws; treat an unexpected failure as a mismatch (fail closed).
   if (isError) return { status: "mismatch", issues: ["check-failed"] };

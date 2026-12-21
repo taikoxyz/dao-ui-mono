@@ -1,4 +1,3 @@
-import { useProposal } from "@/plugins/emergency-multisig/hooks/useProposal";
 import ProposalHeader from "@/plugins/emergency-multisig/components/proposal/header";
 import { Spinner } from "@aragon/ods";
 import { useProposalApprove } from "@/plugins/emergency-multisig/hooks/useProposalApprove";
@@ -28,7 +27,6 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
   const {
     proposal,
     integrity,
-    proposalFetchStatus,
     canApprove,
     canApproveFetching,
     canApproveError,
@@ -38,8 +36,6 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
     approveProposal,
   } = useProposalApprove(proposalId);
   const { executeProposal, canExecute, isConfirming: isConfirmingExecution } = useProposalExecute(proposalId);
-
-  const showProposalLoading = getShowProposalLoading(proposal, proposalFetchStatus);
 
   const { data: gqlProposal } = useGqlProposalSingle({
     proposalId: proposalId,
@@ -80,7 +76,7 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
   const isVerified = integrity.status === "verified";
   const isMismatch = integrity.status === "mismatch";
 
-  if (!proposal || showProposalLoading) {
+  if (!proposal) {
     return (
       <section className="flex min-h-[60vh] w-full flex-col items-center justify-center gap-y-4">
         <Spinner size="xl" variant="neutral" />
@@ -201,15 +197,4 @@ export default function ProposalDetail({ id: proposalId }: { id: string }) {
       </If>
     </section>
   );
-}
-
-function getShowProposalLoading(
-  proposal: ReturnType<typeof useProposal>["proposal"],
-  status: ReturnType<typeof useProposal>["status"]
-) {
-  if (!proposal && status.proposalLoading) return true;
-  else if (status.metadataLoading && !status.metadataError) return true;
-  else if (!proposal?.title && !status.metadataError) return true;
-
-  return false;
 }
