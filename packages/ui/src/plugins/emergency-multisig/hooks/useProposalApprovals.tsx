@@ -33,7 +33,8 @@ export function useProposalApprovals(
         PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS,
         approvedEvent,
         {
-          proposalId: BigInt(proposalId),
+          // viem drops a bare 0n from the filter, which would match every proposal
+          proposalId: [BigInt(proposalId)],
         },
         publicClient,
         snapshotBlock,

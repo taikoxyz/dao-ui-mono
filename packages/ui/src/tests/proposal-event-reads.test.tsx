@@ -8,6 +8,7 @@ import {
   encodeFunctionResult,
   getAddress,
   numberToHex,
+  pad,
   type Address,
   type Hex,
 } from "viem";
@@ -40,9 +41,9 @@ vi.mock("@/context/Alerts", () => {
 });
 vi.mock("@/hooks/useMetadata", () => ({ useMetadata: () => ({ data: undefined, isLoading: true, error: null }) }));
 
-type LogFilter = { address: Address; fromBlock: Hex; toBlock: Hex };
+type LogFilter = { address: Address; fromBlock: Hex; toBlock: Hex; topics: (Hex | Hex[] | null)[] };
 
-let approvals: { approver: Address; block: bigint }[];
+let approvals: { proposalId?: bigint; approver: Address; block: bigint }[];
 let logRequests: LogFilter[];
 let container: HTMLDivElement;
 let root: Root;
@@ -72,17 +73,20 @@ async function request({ method, params }: { method: string; params?: any }) {
   logRequests.push(filter);
   return approvals
     .filter(({ block }) => block >= BigInt(filter.fromBlock) && block <= BigInt(filter.toBlock))
-    .map(({ approver, block }, index) => ({
+    .map(({ proposalId = 1n, approver, block }, index) => ({
       address: filter.address,
-      topics: encodeEventTopics({
-        abi: MultisigPluginAbi,
-        eventName: "Approved",
-        args: { proposalId: 1n, approver },
-      }),
+      topics: [
+        ...encodeEventTopics({ abi: MultisigPluginAbi, eventName: "Approved" }),
+        numberToHex(proposalId, { size: 32 }),
+        pad(approver),
+      ],
       data: "0x",
       blockNumber: numberToHex(block),
       logIndex: numberToHex(index),
-    }));
+    }))
+    .filter(({ topics }) =>
+      filter.topics.every((wanted, i) => wanted === null || [wanted].flat().includes(topics[i] as Hex))
+    );
 }
 
 function createTestConfig() {
@@ -140,8 +144,8 @@ describe.each([
   ["standard", useStandardApprovals],
   ["emergency", useEmergencyApprovals],
 ])("%s multisig approvals", (_name, useProposalApprovals) => {
-  function Probe({ count }: { count: number | undefined }) {
-    const { data } = useProposalApprovals("1", SNAPSHOT_BLOCK, count);
+  function Probe({ id = "1", count }: { id?: string; count: number | undefined }) {
+    const { data } = useProposalApprovals(id, SNAPSHOT_BLOCK, count);
     return <output>{data && (data.map(({ approver }) => approver).join(",") || "0 approvals")}</output>;
   }
 
@@ -157,6 +161,17 @@ describe.each([
     render(config, <Probe count={2} />);
     await vi.waitFor(() => expect(container.textContent).toBe(`${VETOER},${OTHER}`));
     expect(logRequests).toHaveLength(3);
+  });
+
+  test("lists only the approvers of proposal 0", async () => {
+    approvals = [
+      { proposalId: 1n, approver: VETOER, block: SNAPSHOT_BLOCK + 7n },
+      { proposalId: 0n, approver: VETOER, block: SNAPSHOT_BLOCK + 10n },
+      { proposalId: 0n, approver: OTHER, block: SNAPSHOT_BLOCK + 2_500n },
+    ];
+
+    render(createTestConfig(), <Probe id="0" count={2} />);
+    await vi.waitFor(() => expect(container.textContent).toBe(`${VETOER},${OTHER}`));
   });
 
   test.each([undefined, 0])("reads no logs when the approval count is %s", async (count) => {
