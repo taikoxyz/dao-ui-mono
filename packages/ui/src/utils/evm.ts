@@ -1,4 +1,3 @@
-import { PUB_DEPLOYMENT_BLOCK } from "@/constants";
 import { AbiEvent, Address, MaybeAbiEventName, MaybeExtractEventArgsFromAbi, PublicClient } from "viem";
 
 const GET_LOGS_BLOCK_COUNT = 2000;
@@ -33,9 +32,10 @@ export function isContract(address: Address, publicClient: PublicClient) {
 }
 
 /**
- * Fetches every matching log emitted by `targetContract` between `fromBlock`
- * and the current head, paging through the range in fixed-size windows so no
- * single eth_getLogs call exceeds provider block-range limits.
+ * Fetches the matching logs emitted by `targetContract` from `fromBlock` on,
+ * paging through the range in fixed-size windows so no single eth_getLogs call
+ * exceeds provider block-range limits. The scan ends with the window that
+ * brings the total to `expectedLogs`, or at the current head.
  *
  * Windows are inclusive on both ends and never overlap: [from, from + N - 1],
  * then [from + N, from + 2N - 1], and so on, with the last window clamped to
@@ -48,6 +48,7 @@ export function isContract(address: Address, publicClient: PublicClient) {
  * @param args
  * @param publicClient
  * @param fromBlock
+ * @param expectedLogs How many logs the contract state says there are
  * @returns
  */
 export async function getLogsUntilNow<T extends AbiEvent>(
@@ -55,13 +56,18 @@ export async function getLogsUntilNow<T extends AbiEvent>(
   event: T,
   args: MaybeExtractEventArgsFromAbi<T extends AbiEvent ? [T] : undefined, MaybeAbiEventName<T>>,
   publicClient: PublicClient,
-  fromBlock = PUB_DEPLOYMENT_BLOCK
+  fromBlock: bigint,
+  expectedLogs: number
 ) {
   let result: Awaited<ReturnType<typeof publicClient.getLogs<T>>> = [];
   const currentBlock = await publicClient.getBlockNumber();
   const windowSize = BigInt(GET_LOGS_BLOCK_COUNT);
 
-  for (let windowStart = fromBlock; windowStart <= currentBlock; windowStart += windowSize) {
+  for (
+    let windowStart = fromBlock;
+    windowStart <= currentBlock && result.length < expectedLogs;
+    windowStart += windowSize
+  ) {
     const windowEnd = windowStart + windowSize - BigInt(1);
 
     const logs = await publicClient.getLogs<T>({
