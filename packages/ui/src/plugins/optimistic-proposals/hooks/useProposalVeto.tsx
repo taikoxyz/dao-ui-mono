@@ -1,11 +1,12 @@
 import { useEffect } from "react";
+import { BaseError, ChainMismatchError } from "viem";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { useProposal } from "./useProposal";
 import { useUserHasVetoed } from "@/plugins/optimistic-proposals/hooks/useUserHasVetoed";
 import { useUserCanVeto } from "@/plugins/optimistic-proposals/hooks/useUserCanVeto";
 import { OptimisticTokenVotingPluginAbi } from "@/plugins/optimistic-proposals/artifacts/OptimisticTokenVotingPlugin.sol";
 import { useAlerts, type AlertContextProps } from "@/context/Alerts";
-import { PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS } from "@/constants";
 import { useProposalId } from "./useProposalId";
 
 export function useProposalVeto(index: number) {
@@ -16,7 +17,10 @@ export function useProposalVeto(index: number) {
 
   const { addAlert } = useAlerts() as AlertContextProps;
   const { writeContract: vetoWrite, data: vetoTxHash, error: vetoingError, status: vetoingStatus } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash: vetoTxHash });
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    chainId: PUB_CHAIN.id,
+    hash: vetoTxHash,
+  });
   const { canVeto, refetch: refetchCanVeto } = useUserCanVeto(proposalId);
 
   useEffect(() => {
@@ -28,7 +32,12 @@ export function useProposalVeto(index: number) {
           timeout: 4 * 1000,
         });
       } else {
-        addAlert("Could not create the proposal", { type: "error" });
+        const isWrongChain =
+          vetoingError instanceof BaseError && vetoingError.walk((err) => err instanceof ChainMismatchError);
+        addAlert("Could not register the veto", {
+          type: "error",
+          description: isWrongChain ? `Switch your wallet to ${PUB_CHAIN.name} and try again` : undefined,
+        });
       }
       return;
     }
@@ -60,11 +69,12 @@ export function useProposalVeto(index: number) {
     refetchCanVeto,
     refetchProposal,
     refetchHasVetoed,
-    vetoingError?.message,
+    vetoingError,
   ]);
 
   const vetoProposal = () => {
     vetoWrite({
+      chainId: PUB_CHAIN.id,
       abi: OptimisticTokenVotingPluginAbi,
       address: PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS,
       functionName: "veto",

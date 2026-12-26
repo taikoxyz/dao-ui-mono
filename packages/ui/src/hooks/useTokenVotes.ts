@@ -47,6 +47,7 @@ export const useTokenVotes = (address?: Address) => {
 /** Returns the total supply of the token */
 export const useTokenTotalSupply = () => {
   const { data, isLoading, isError } = useReadContract({
+    chainId: PUB_CHAIN.id,
     abi: ERC20_ABI,
     address: PUB_TOKEN_ADDRESS,
     functionName: "totalSupply",

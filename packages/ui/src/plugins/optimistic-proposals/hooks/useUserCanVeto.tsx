@@ -5,7 +5,7 @@ import { PUB_CHAIN, PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS } from "@/constants";
 
 export function useUserCanVeto(proposalId?: bigint) {
   const { address } = useAccount();
-  const { data: blockNumber } = useBlockNumber({ watch: true });
+  const { data: blockNumber } = useBlockNumber({ chainId: PUB_CHAIN.id, watch: true });
 
   const { data: canVeto, refetch } = useReadContract({
     chainId: PUB_CHAIN.id,

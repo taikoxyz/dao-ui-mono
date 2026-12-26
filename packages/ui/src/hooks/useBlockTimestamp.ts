@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { usePublicClient } from "wagmi";
+import { PUB_CHAIN } from "@/constants";
 
 /**
  * Hook to get the timestamp of a specific block number.
  * Returns the timestamp in milliseconds (JavaScript Date compatible).
  */
 export function useBlockTimestamp(blockNumber: number | bigint | undefined | null) {
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: PUB_CHAIN.id });
 
   const {
     data: timestamp,

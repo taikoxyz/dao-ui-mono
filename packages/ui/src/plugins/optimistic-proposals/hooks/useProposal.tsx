@@ -10,7 +10,7 @@ import { parseProposalId } from "../utils/proposal-id";
 import { sanitizeProposalMetadata } from "@/utils/proposalMetadata";
 
 export function useProposal(proposalId?: bigint, autoRefresh = false) {
-  const { data: blockNumber } = useBlockNumber({ watch: true });
+  const { data: blockNumber } = useBlockNumber({ chainId: PUB_CHAIN.id, watch: true });
 
   // Proposal onchain data
   const {

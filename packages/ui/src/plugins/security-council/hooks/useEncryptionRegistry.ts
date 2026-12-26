@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAccount } from "wagmi";
 import { Address, toHex } from "viem";
 import { EncryptionRegistryAbi } from "../artifacts/EncryptionRegistry";
-import { PUB_ENCRYPTION_REGISTRY_CONTRACT_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_ENCRYPTION_REGISTRY_CONTRACT_ADDRESS } from "@/constants";
 import { uint8ArrayToHex } from "@/utils/hex";
 import { useDerivedWallet } from "@/hooks/useDerivedWallet";
 import { useAlerts } from "@/context/Alerts";
@@ -107,6 +107,7 @@ export function useEncryptionRegistry({ onAppointSuccess }: { onAppointSuccess?:
 
       if (target === "own") {
         setPubKeyWrite({
+          chainId: PUB_CHAIN.id,
           abi: EncryptionRegistryAbi,
           address: PUB_ENCRYPTION_REGISTRY_CONTRACT_ADDRESS,
           functionName: "setOwnPublicKey",
@@ -117,6 +118,7 @@ export function useEncryptionRegistry({ onAppointSuccess }: { onAppointSuccess?:
         if (!accountOwner) throw new Error("Could not load the owner account status");
 
         setPubKeyWrite({
+          chainId: PUB_CHAIN.id,
           abi: EncryptionRegistryAbi,
           address: PUB_ENCRYPTION_REGISTRY_CONTRACT_ADDRESS,
           functionName: "setPublicKey",
@@ -148,6 +150,7 @@ export function useEncryptionRegistry({ onAppointSuccess }: { onAppointSuccess?:
     setIsWaiting(true);
 
     appointAgentWrite({
+      chainId: PUB_CHAIN.id,
       abi: EncryptionRegistryAbi,
       address: PUB_ENCRYPTION_REGISTRY_CONTRACT_ADDRESS,
       functionName: "appointAgent",

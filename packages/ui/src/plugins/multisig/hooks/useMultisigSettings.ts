@@ -1,4 +1,4 @@
-import { PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { useConfig } from "wagmi";
 import { MultisigPluginAbi } from "../artifacts/MultisigPlugin";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ export function useMultisigSettings() {
     queryKey: ["multisig-settings", PUB_MULTISIG_PLUGIN_ADDRESS],
     queryFn: () => {
       return readContract(config, {
+        chainId: PUB_CHAIN.id,
         abi: MultisigPluginAbi,
         address: PUB_MULTISIG_PLUGIN_ADDRESS,
         functionName: "multisigSettings",

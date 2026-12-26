@@ -4,7 +4,7 @@ import { useProposal } from "./useProposal";
 import { useUserCanApprove } from "@/plugins/multisig/hooks/useUserCanApprove";
 import { MultisigPluginAbi } from "@/plugins/multisig/artifacts/MultisigPlugin";
 import { useAlerts, AlertContextProps } from "@/context/Alerts";
-import { PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { useProposalApprovals } from "./useProposalApprovals";
 import { useRouter } from "next/router";
 
@@ -21,7 +21,10 @@ export function useProposalApprove(proposalId: string) {
     error: approveError,
     status: approveStatus,
   } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash: approveTxHash });
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    chainId: PUB_CHAIN.id,
+    hash: approveTxHash,
+  });
   const {
     canApprove,
     isFetching: canApproveFetching,
@@ -84,6 +87,7 @@ export function useProposalApprove(proposalId: string) {
 
   const approveProposal = () => {
     approveWrite({
+      chainId: PUB_CHAIN.id,
       abi: MultisigPluginAbi,
       address: PUB_MULTISIG_PLUGIN_ADDRESS,
       functionName: "approve",
