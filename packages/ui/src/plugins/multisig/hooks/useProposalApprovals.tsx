@@ -10,7 +10,11 @@ const approvedEvent = getAbiItem({
   name: "Approved",
 });
 
-export function useProposalApprovals(proposalId: string, snapshotBlock: bigint | undefined) {
+export function useProposalApprovals(
+  proposalId: string,
+  snapshotBlock: bigint | undefined,
+  approvalCount: number | undefined
+) {
   const publicClient = usePublicClient();
 
   return useQuery({
@@ -19,10 +23,11 @@ export function useProposalApprovals(proposalId: string, snapshotBlock: bigint |
       PUB_MULTISIG_PLUGIN_ADDRESS,
       proposalId.toString(),
       snapshotBlock?.toString() ?? "",
+      approvalCount ?? 0,
       !!publicClient,
     ],
     queryFn: () => {
-      if (!publicClient || !snapshotBlock) return [];
+      if (!publicClient || !snapshotBlock || !approvalCount) return [];
 
       return getLogsUntilNow(
         PUB_MULTISIG_PLUGIN_ADDRESS,
@@ -31,7 +36,8 @@ export function useProposalApprovals(proposalId: string, snapshotBlock: bigint |
           proposalId: BigInt(proposalId),
         },
         publicClient,
-        snapshotBlock
+        snapshotBlock,
+        approvalCount
       ).then((logs) => {
         return logs.flatMap((log) => log.args);
       });

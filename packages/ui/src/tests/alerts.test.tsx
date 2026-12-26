@@ -7,7 +7,6 @@ import { useProposalApprove as useEmergencyApprove } from "@/plugins/emergency-m
 
 const mocks = vi.hoisted(() => {
   const refetchProposal = vi.fn();
-  const refetchApprovals = vi.fn();
   const refetchCanApprove = vi.fn();
   const integrity: { current: { status: string } } = { current: { status: "verified" } };
   return {
@@ -18,12 +17,11 @@ const mocks = vi.hoisted(() => {
     receipt: { isLoading: true, isSuccess: false },
     push: vi.fn(),
     refetchProposal,
-    refetchApprovals,
     refetchCanApprove,
     // The data hooks of both plugins, with stable refetchers like TanStack Query's.
     proposalHooks: {
       useProposal: () => ({ proposal: null, integrity: integrity.current, refetch: refetchProposal }),
-      useProposalApprovals: () => ({ data: [], refetch: refetchApprovals }),
+      useProposalApprovals: () => ({ data: [] }),
       useUserCanApprove: () => ({ canApprove: true, isFetching: false, error: null, refetch: refetchCanApprove }),
     },
   };
@@ -135,7 +133,6 @@ describe.each([
 
     expect(messages()).toEqual(["Approval submitted", "Approval registered"]);
     expect(mocks.refetchProposal).toHaveBeenCalledTimes(1);
-    expect(mocks.refetchApprovals).toHaveBeenCalledTimes(1);
     expect(mocks.refetchCanApprove).toHaveBeenCalledTimes(1);
     expect(mocks.push).toHaveBeenCalledTimes(1);
   });
