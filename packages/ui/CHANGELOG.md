@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.2](https://github.com/taikoxyz/dao-ui-mono/compare/dao-ui-v0.6.1...dao-ui-v0.6.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **dao-ui:** keep DAO calls on the DAO's chain ([#239](https://github.com/taikoxyz/dao-ui-mono/issues/239)) ([d9ac782](https://github.com/taikoxyz/dao-ui-mono/commit/d9ac7826abe95f57be69c125bcb758972b7a93c0))
+* **dao-ui:** stop scanning the whole event history to show proposals ([#238](https://github.com/taikoxyz/dao-ui-mono/issues/238)) ([6d389a8](https://github.com/taikoxyz/dao-ui-mono/commit/6d389a837aac1087eab7ff26f8eee3e981b32286))
+
+
+### Workflow
+
+* **repo:** upgrade Node.js to 26.15.1 ([#240](https://github.com/taikoxyz/dao-ui-mono/issues/240)) ([0bc447b](https://github.com/taikoxyz/dao-ui-mono/commit/0bc447b2f98e345012f6a0911081f9685cb06129))
+
 ## [0.6.1](https://github.com/taikoxyz/dao-ui-mono/compare/dao-ui-v0.6.0...dao-ui-v0.6.1) (2026-12-21)
 
 
