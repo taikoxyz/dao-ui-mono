@@ -35,7 +35,10 @@ export function useProposalExecute(index: number) {
     error: executingError,
     status: executingStatus,
   } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash: executeTxHash });
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    chainId: PUB_CHAIN.id,
+    hash: executeTxHash,
+  });
 
   const executeProposal = () => {
     if (!isConnected) {

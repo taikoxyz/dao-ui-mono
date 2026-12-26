@@ -174,7 +174,7 @@ export function useL2LegExecution(
   } = useWriteContract();
 
   const { isLoading: isL2Confirming, isSuccess: isL2Confirmed } =
-    useWaitForTransactionReceipt({ hash: l2TxHash });
+    useWaitForTransactionReceipt({ chainId: TAIKO_L2_CHAIN_ID, hash: l2TxHash });
 
   // Step 3: Check message status on L2 (re-polls after processMessage tx until DONE)
   const { data: messageStatusResult } = useReadContract({

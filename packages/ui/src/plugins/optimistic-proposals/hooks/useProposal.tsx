@@ -17,7 +17,7 @@ const ProposalCreatedEvent = getAbiItem({
 });
 
 export function useProposal(proposalId?: bigint, autoRefresh = false) {
-  const { data: blockNumber } = useBlockNumber({ watch: true });
+  const { data: blockNumber } = useBlockNumber({ chainId: PUB_CHAIN.id, watch: true });
 
   // Proposal onchain data
   const {

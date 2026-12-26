@@ -1,5 +1,5 @@
 import { iVotesAbi } from "../artifacts/iVotes.sol";
-import { PUB_TOKEN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_TOKEN_ADDRESS } from "@/constants";
 import { useAlerts } from "@/context/Alerts";
 import { logger } from "@/services/logger";
 import { useEffect, useState } from "react";
@@ -10,7 +10,7 @@ export const useDelegateVotingPower = (targetAddress: Address, onSuccess?: () =>
   const { addAlert } = useAlerts();
   const [isConfirming, setIsConfirming] = useState(false);
   const { writeContract, data: hash, error, status } = useWriteContract();
-  const { isLoading, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
+  const { isLoading, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ chainId: PUB_CHAIN.id, hash });
 
   useEffect(() => {
     if (status === "idle" || status === "pending") return;
@@ -52,6 +52,7 @@ export const useDelegateVotingPower = (targetAddress: Address, onSuccess?: () =>
     setIsConfirming(true);
 
     writeContract({
+      chainId: PUB_CHAIN.id,
       abi: iVotesAbi,
       address: PUB_TOKEN_ADDRESS,
       functionName: "delegate",

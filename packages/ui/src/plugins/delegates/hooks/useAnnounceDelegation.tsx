@@ -1,5 +1,5 @@
 import { DelegateAnnouncerAbi } from "../artifacts/DelegationWall.sol";
-import { PUB_DELEGATION_WALL_CONTRACT_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_DELEGATION_WALL_CONTRACT_ADDRESS } from "@/constants";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { toHex } from "viem";
 import { useAlerts } from "@/context/Alerts";
@@ -13,7 +13,10 @@ export function useAnnounceDelegation(onSuccess?: () => void) {
   const { writeContract, data: hash, error, status } = useWriteContract();
   const { refetch } = useDelegates();
   const [uploading, setUploading] = useState(false);
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    chainId: PUB_CHAIN.id,
+    hash,
+  });
 
   useEffect(() => {
     if (status === "idle" || status === "pending") return;
@@ -65,6 +68,7 @@ export function useAnnounceDelegation(onSuccess?: () => void) {
         setTimeout(() => setUploading(false), 1000);
 
         writeContract({
+          chainId: PUB_CHAIN.id,
           abi: DelegateAnnouncerAbi,
           address: PUB_DELEGATION_WALL_CONTRACT_ADDRESS,
           functionName: "register",

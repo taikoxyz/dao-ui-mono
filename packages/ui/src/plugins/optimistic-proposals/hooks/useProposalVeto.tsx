@@ -5,7 +5,7 @@ import { useProposalVetoes } from "@/plugins/optimistic-proposals/hooks/usePropo
 import { useUserCanVeto } from "@/plugins/optimistic-proposals/hooks/useUserCanVeto";
 import { OptimisticTokenVotingPluginAbi } from "@/plugins/optimistic-proposals/artifacts/OptimisticTokenVotingPlugin.sol";
 import { useAlerts, type AlertContextProps } from "@/context/Alerts";
-import { PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS } from "@/constants";
 import { useProposalId } from "./useProposalId";
 
 export function useProposalVeto(index: number) {
@@ -16,7 +16,10 @@ export function useProposalVeto(index: number) {
 
   const { addAlert } = useAlerts() as AlertContextProps;
   const { writeContract: vetoWrite, data: vetoTxHash, error: vetoingError, status: vetoingStatus } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash: vetoTxHash });
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    chainId: PUB_CHAIN.id,
+    hash: vetoTxHash,
+  });
   const { canVeto, refetch: refetchCanVeto } = useUserCanVeto(proposalId);
 
   useEffect(() => {
@@ -65,6 +68,7 @@ export function useProposalVeto(index: number) {
 
   const vetoProposal = () => {
     vetoWrite({
+      chainId: PUB_CHAIN.id,
       abi: OptimisticTokenVotingPluginAbi,
       address: PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS,
       functionName: "veto",

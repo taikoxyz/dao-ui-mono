@@ -1,6 +1,6 @@
 import { useConfig } from "wagmi";
 import { SignerListAbi } from "../artifacts/SignerList";
-import { PUB_SIGNER_LIST_CONTRACT_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_SIGNER_LIST_CONTRACT_ADDRESS } from "@/constants";
 import { Address } from "viem";
 import { useQuery } from "@tanstack/react-query";
 import { Config, readContract } from "@wagmi/core";
@@ -38,12 +38,14 @@ export function useSignerListLength(blockNumber?: bigint) {
     queryFn: () =>
       blockNumber
         ? readContract(config, {
+            chainId: PUB_CHAIN.id,
             abi: SignerListAbi,
             address: PUB_SIGNER_LIST_CONTRACT_ADDRESS,
             functionName: "addresslistLengthAtBlock",
             args: [blockNumber],
           })
         : readContract(config, {
+            chainId: PUB_CHAIN.id,
             abi: SignerListAbi,
             address: PUB_SIGNER_LIST_CONTRACT_ADDRESS,
             functionName: "addresslistLength",
@@ -60,6 +62,7 @@ export function useApproverWalletList() {
     queryKey: ["encryption-registry-recipients-fetch", PUB_SIGNER_LIST_CONTRACT_ADDRESS],
     queryFn: () =>
       readContract(config, {
+        chainId: PUB_CHAIN.id,
         abi: SignerListAbi,
         address: PUB_SIGNER_LIST_CONTRACT_ADDRESS,
         functionName: "getEncryptionAgents",

@@ -13,7 +13,7 @@ const DEFAULT_PAGE_SIZE = 6;
 
 export default function Proposals() {
   const { push } = useRouter();
-  const { data: blockNumber } = useBlockNumber({ watch: true });
+  const { data: blockNumber } = useBlockNumber({ chainId: PUB_CHAIN.id, watch: true });
   const { canCreate } = useCanCreateProposal();
   const {
     data: proposalCountResponse,

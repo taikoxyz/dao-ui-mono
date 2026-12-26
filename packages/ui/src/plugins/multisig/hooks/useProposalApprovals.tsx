@@ -2,7 +2,7 @@ import { getAbiItem } from "viem";
 import { MultisigPluginAbi } from "../artifacts/MultisigPlugin";
 import { getLogsUntilNow } from "@/utils/evm";
 import { usePublicClient } from "wagmi";
-import { PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { useQuery } from "@tanstack/react-query";
 
 const approvedEvent = getAbiItem({
@@ -11,7 +11,7 @@ const approvedEvent = getAbiItem({
 });
 
 export function useProposalApprovals(proposalId: string, snapshotBlock: bigint | undefined) {
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: PUB_CHAIN.id });
 
   return useQuery({
     queryKey: [

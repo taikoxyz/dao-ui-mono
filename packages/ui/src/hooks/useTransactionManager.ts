@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useAlerts } from "@/context/Alerts";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
+import { PUB_CHAIN } from "@/constants";
 
 export type TxLifecycleParams = {
   onSuccessMessage?: string;
@@ -14,7 +15,10 @@ export type TxLifecycleParams = {
 export function useTransactionManager(params: TxLifecycleParams) {
   const { onSuccess, onError } = params;
   const { writeContract, data: hash, error, status } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    chainId: PUB_CHAIN.id,
+    hash,
+  });
   const { addAlert } = useAlerts();
 
   useEffect(() => {
