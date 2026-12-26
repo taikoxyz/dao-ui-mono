@@ -229,8 +229,8 @@ afterEach(() => {
 const reads: [string, () => unknown, string][] = [
   ["a block's timestamp", () => useBlockTimestamp(100), "eth_getBlockByNumber"],
   ["whether an address is a contract", () => useIsContract(OTHER), "eth_getCode"],
-  ["standard approvals", () => useStandardApprovals("1", 1n), "eth_getLogs"],
-  ["emergency approvals", () => useEmergencyApprovals("1", 1n), "eth_getLogs"],
+  ["standard approvals", () => useStandardApprovals("1", 1n, 1), "eth_getLogs"],
+  ["emergency approvals", () => useEmergencyApprovals("1", 1n, 1), "eth_getLogs"],
   ["a standard proposal", () => useStandardProposal("1"), "eth_blockNumber"],
   ["an emergency proposal", () => useEmergencyProposal("1"), "eth_blockNumber"],
   ["whether the user can approve", () => useCanApproveStandard("1"), "eth_blockNumber"],

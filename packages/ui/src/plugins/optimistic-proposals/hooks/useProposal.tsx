@@ -1,20 +1,13 @@
 import { useEffect } from "react";
-import { useBlockNumber, usePublicClient, useReadContract } from "wagmi";
-import { fromHex, getAbiItem } from "viem";
+import { useBlockNumber, useReadContract } from "wagmi";
+import { fromHex } from "viem";
 import { ProposalMetadata, type RawAction } from "@/utils/types";
 import { type OptimisticProposal, type OptimisticProposalResultType } from "@/plugins/optimistic-proposals/utils/types";
-import { PUB_CHAIN, PUB_DEPLOYMENT_BLOCK, PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS } from "@/constants";
 import { useMetadata } from "@/hooks/useMetadata";
 import { OptimisticTokenVotingPluginAbi } from "../artifacts/OptimisticTokenVotingPlugin.sol";
 import { parseProposalId } from "../utils/proposal-id";
-import { getLogsUntilNow } from "@/utils/evm";
-import { useQuery } from "@tanstack/react-query";
 import { sanitizeProposalMetadata } from "@/utils/proposalMetadata";
-
-const ProposalCreatedEvent = getAbiItem({
-  abi: OptimisticTokenVotingPluginAbi,
-  name: "ProposalCreated",
-});
 
 export function useProposal(proposalId?: bigint, autoRefresh = false) {
   const { data: blockNumber } = useBlockNumber({ chainId: PUB_CHAIN.id, watch: true });
@@ -32,7 +25,6 @@ export function useProposal(proposalId?: bigint, autoRefresh = false) {
     args: [proposalId ?? BigInt(0)],
     chainId: PUB_CHAIN.id,
   });
-  const { data: proposalCreationEvent } = useProposalCreationEvent(proposalId);
 
   useEffect(() => {
     if (autoRefresh) proposalRefetch();
@@ -46,12 +38,7 @@ export function useProposal(proposalId?: bigint, autoRefresh = false) {
     error: metadataError,
   } = useMetadata<ProposalMetadata>(metadataUri);
 
-  const proposal = arrangeProposalData(
-    proposalId,
-    proposalResult,
-    proposalCreationEvent,
-    sanitizeProposalMetadata(metadataContent)
-  );
+  const proposal = arrangeProposalData(proposalId, proposalResult, sanitizeProposalMetadata(metadataContent));
 
   return {
     proposal,
@@ -70,45 +57,9 @@ export function useProposal(proposalId?: bigint, autoRefresh = false) {
 
 // Helpers
 
-function useProposalCreationEvent(proposalId: bigint | undefined) {
-  const publicClient = usePublicClient();
-
-  return useQuery({
-    queryKey: [
-      "optimistic-proposal-creation-event",
-      PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS,
-      proposalId?.toString() ?? "",
-      !!publicClient,
-    ],
-    queryFn: () => {
-      if (!publicClient || typeof proposalId === "undefined") throw new Error("Not ready");
-      // aapply next fix
-      return getLogsUntilNow(
-        PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS,
-        ProposalCreatedEvent,
-        {
-          proposalId: BigInt(proposalId),
-        },
-        publicClient,
-        PUB_DEPLOYMENT_BLOCK
-      ).then((logs) => {
-        if (!logs || !logs.length) throw new Error("No creation logs");
-
-        return logs[0].args;
-      });
-    },
-    retry: true,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    retryOnMount: true,
-    staleTime: 1000 * 60 * 10,
-  });
-}
-
 function arrangeProposalData(
   proposalId?: bigint,
   proposalResult?: OptimisticProposalResultType,
-  creationEvent?: ReturnType<typeof useProposalCreationEvent>["data"],
   metadata?: ProposalMetadata
 ): OptimisticProposal | null {
   if (!proposalResult || !proposalId) return null;
@@ -130,7 +81,6 @@ function arrangeProposalData(
     },
     vetoTally: proposalResult[3],
     allowFailureMap: proposalResult[6],
-    creator: creationEvent?.creator ?? "",
     title: metadata?.title ?? "",
     summary: metadata?.summary ?? "",
     description: metadata?.description ?? "",

@@ -33,7 +33,6 @@ export type OptimisticProposal = {
   vetoTally: bigint;
   actions: RawAction[];
   allowFailureMap: bigint;
-  creator: string;
   title: string;
   summary: string;
   description: string;

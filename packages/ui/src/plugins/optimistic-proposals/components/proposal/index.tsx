@@ -3,7 +3,6 @@ import { useProposalVeto } from "@/plugins/optimistic-proposals/hooks/useProposa
 import { Card, ProposalStatus, ProposalDataListItem } from "@aragon/ods";
 import { PleaseWaitSpinner } from "@/components/please-wait";
 import { useProposalStatus } from "../../hooks/useProposalVariantStatus";
-import { useAccount } from "wagmi";
 import { getProposalCardView } from "@/utils/proposalLoading";
 import { isAddressEqual, zeroAddress } from "viem";
 import { useVetoState } from "../../hooks/useVetoState";
@@ -23,8 +22,7 @@ type ProposalInputs = {
 };
 
 export default function ProposalCard(props: ProposalInputs) {
-  const { address } = useAccount();
-  const { proposal, proposalFetchStatus, vetoes } = useProposalVeto(props.proposalIndex);
+  const { proposal, proposalFetchStatus, hasVetoed } = useProposalVeto(props.proposalIndex);
 
   const { effectiveVotingPower, thresholdReached: contractReached } = useVetoState(proposal);
 
@@ -32,7 +30,6 @@ export default function ProposalCard(props: ProposalInputs) {
 
   const { status: proposalStatus } = useProposalStatus(proposal);
   const view = getProposalCardView(proposal, proposalFetchStatus);
-  const hasVetoed = vetoes?.some((veto) => veto.voter === address);
   const prefix = props.linkPrefix ? props.linkPrefix + "/" : "";
 
   const isEmergency = isAddressEqual(props.gqlProposal?.creator ?? zeroAddress, PUB_EMERGENCY_MULTISIG_PLUGIN_ADDRESS);
@@ -100,7 +97,7 @@ export default function ProposalCard(props: ProposalInputs) {
           ].join(" "),
           votePercentage: progressPercentage ?? 0,
         }}
-        publisher={{ address: proposal.creator }}
+        publisher={{ address: props.gqlProposal?.creator ?? "" }}
         status={proposalStatus!}
         type={"majorityVoting"}
       />

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { useProposal } from "./useProposal";
-import { useProposalVetoes } from "@/plugins/optimistic-proposals/hooks/useProposalVetoes";
+import { useUserHasVetoed } from "@/plugins/optimistic-proposals/hooks/useUserHasVetoed";
 import { useUserCanVeto } from "@/plugins/optimistic-proposals/hooks/useUserCanVeto";
 import { OptimisticTokenVotingPluginAbi } from "@/plugins/optimistic-proposals/artifacts/OptimisticTokenVotingPlugin.sol";
 import { useAlerts, type AlertContextProps } from "@/context/Alerts";
@@ -12,7 +12,7 @@ export function useProposalVeto(index: number) {
   const { proposalId } = useProposalId(index);
 
   const { proposal, status: proposalFetchStatus, refetch: refetchProposal } = useProposal(proposalId, true);
-  const { data: vetoes, refetch: refetchVetoes } = useProposalVetoes(proposalId);
+  const { hasVetoed, refetch: refetchHasVetoed } = useUserHasVetoed(proposalId);
 
   const { addAlert } = useAlerts() as AlertContextProps;
   const { writeContract: vetoWrite, data: vetoTxHash, error: vetoingError, status: vetoingStatus } = useWriteContract();
@@ -53,7 +53,7 @@ export function useProposalVeto(index: number) {
     });
     refetchCanVeto();
     refetchProposal();
-    refetchVetoes();
+    refetchHasVetoed();
   }, [
     vetoingStatus,
     vetoTxHash,
@@ -62,7 +62,7 @@ export function useProposalVeto(index: number) {
     addAlert,
     refetchCanVeto,
     refetchProposal,
-    refetchVetoes,
+    refetchHasVetoed,
     vetoingError?.message,
   ]);
 
@@ -79,7 +79,7 @@ export function useProposalVeto(index: number) {
   return {
     proposal,
     proposalFetchStatus,
-    vetoes,
+    hasVetoed,
     canVeto: !!canVeto,
     isConfirming: vetoingStatus === "pending" || isConfirming,
     isConfirmed,
