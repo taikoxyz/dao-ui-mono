@@ -13,7 +13,7 @@ import {
   type Hex,
 } from "viem";
 import { mainnet } from "viem/chains";
-import { WagmiProvider, createConfig, custom } from "wagmi";
+import { WagmiProvider, createConfig, createConnector, custom } from "wagmi";
 import { connect, getAccount, switchChain } from "wagmi/actions";
 import { mock } from "wagmi/connectors";
 import { TaikoBridgeL1EventsAbi } from "@/artifacts/TaikoBridgeL1Events";
@@ -159,10 +159,27 @@ function transport(chainId: number) {
   });
 }
 
+// wagmi's mock wallet sends transactions over HTTP; this one records them instead.
+const wallet = createConnector((connectorConfig) => {
+  const connector = mock({ accounts: [ACCOUNT] })(connectorConfig);
+  return {
+    ...connector,
+    async getProvider(parameters) {
+      const provider = await connector.getProvider(parameters);
+      const request = async (rpcRequest: RpcRequest) => {
+        if (rpcRequest.method !== "eth_sendTransaction") return provider.request(rpcRequest as never);
+        sentOn.push(getAccount(config).chainId);
+        return SENT_TX;
+      };
+      return { ...provider, request };
+    },
+  };
+});
+
 function createTestConfig() {
   return createConfig({
     chains: [mainnet, taiko],
-    connectors: [mock({ accounts: [ACCOUNT] })],
+    connectors: [wallet],
     transports: { [mainnet.id]: transport(mainnet.id), [taiko.id]: transport(taiko.id) },
     batch: { multicall: false },
     pollingInterval: 20,
@@ -196,13 +213,6 @@ beforeEach(() => {
   requests = { [mainnet.id]: [], [taiko.id]: [] };
   sentOn = [];
   mined = false;
-  // The mock wallet forwards what it does not handle itself, such as sending a transaction, over HTTP.
-  vi.stubGlobal("fetch", async (_url: string, { body }: { body: string }) => {
-    const { method } = JSON.parse(body);
-    if (method !== "eth_sendTransaction") throw new Error(`Unexpected wallet request: ${method}`);
-    sentOn.push(getAccount(config).chainId);
-    return Response.json({ jsonrpc: "2.0", id: 1, result: SENT_TX });
-  });
   vi.spyOn(window, "scroll").mockImplementation(() => undefined);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   config = createTestConfig();
@@ -213,7 +223,6 @@ beforeEach(() => {
 afterEach(() => {
   root.unmount();
   queryClient.clear();
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -319,6 +328,8 @@ describe.each(writes)("%s", (_name, useWrite) => {
     await render(taiko.id, <Probe />);
 
     await clickUntil(() => expect(container.textContent).toContain("Could not"));
+    const [{ state }] = queryClient.getMutationCache().getAll();
+    expect(String(state.error)).toContain("does not match the target chain");
     expect(sentOn).toEqual([]);
   });
 
