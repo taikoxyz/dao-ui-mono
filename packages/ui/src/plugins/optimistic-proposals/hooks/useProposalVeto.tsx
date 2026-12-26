@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { BaseError, ChainMismatchError } from "viem";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { useProposal } from "./useProposal";
 import { useUserHasVetoed } from "@/plugins/optimistic-proposals/hooks/useUserHasVetoed";
@@ -31,7 +32,12 @@ export function useProposalVeto(index: number) {
           timeout: 4 * 1000,
         });
       } else {
-        addAlert("Could not create the proposal", { type: "error" });
+        const isWrongChain =
+          vetoingError instanceof BaseError && vetoingError.walk((err) => err instanceof ChainMismatchError);
+        addAlert("Could not register the veto", {
+          type: "error",
+          description: isWrongChain ? `Switch your wallet to ${PUB_CHAIN.name} and try again` : undefined,
+        });
       }
       return;
     }
@@ -63,7 +69,7 @@ export function useProposalVeto(index: number) {
     refetchCanVeto,
     refetchProposal,
     refetchHasVetoed,
-    vetoingError?.message,
+    vetoingError,
   ]);
 
   const vetoProposal = () => {

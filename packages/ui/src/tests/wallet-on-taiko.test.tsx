@@ -98,6 +98,7 @@ let config: ReturnType<typeof createTestConfig>;
 let requests: { [chainId: number]: RpcRequest[] };
 let sentOn: (number | undefined)[];
 let mined: boolean;
+let sendFails: boolean;
 let container: HTMLDivElement;
 let root: Root;
 let queryClient: QueryClient;
@@ -168,6 +169,7 @@ const wallet = createConnector((connectorConfig) => {
       const provider = await connector.getProvider(parameters);
       const request = async (rpcRequest: RpcRequest) => {
         if (rpcRequest.method !== "eth_sendTransaction") return provider.request(rpcRequest as never);
+        if (sendFails) throw new Error("insufficient funds");
         sentOn.push(getAccount(config).chainId);
         return SENT_TX;
       };
@@ -188,9 +190,9 @@ function createTestConfig() {
 }
 
 function AlertList() {
-  return useAlerts().alerts.map(({ id, message, explorerLink }) => (
+  return useAlerts().alerts.map(({ id, message, description, explorerLink }) => (
     <a key={id} href={explorerLink}>
-      {message}
+      {message}. {description}
     </a>
   ));
 }
@@ -213,6 +215,7 @@ beforeEach(() => {
   requests = { [mainnet.id]: [], [taiko.id]: [] };
   sentOn = [];
   mined = false;
+  sendFails = false;
   vi.spyOn(window, "scroll").mockImplementation(() => undefined);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   config = createTestConfig();
@@ -343,6 +346,30 @@ describe.each(writes)("%s", (_name, useWrite) => {
     const explorerLink = `https://etherscan.io/tx/${SENT_TX}`;
     await waitUntil(() => expect(links()).toEqual([explorerLink, explorerLink]));
     expect(receiptLookups(taiko.id)).toEqual([]);
+  });
+});
+
+describe("a failed veto", () => {
+  function Probe() {
+    return <button onClick={useProposalVeto(7).vetoProposal} />;
+  }
+  const veto = () => waitUntil(() => container.querySelector("button")!.click());
+
+  test("asks for the DAO's chain when the wallet is on Taiko", async () => {
+    await render(taiko.id, <Probe />);
+    await veto();
+
+    await waitUntil(() =>
+      expect(container.textContent).toBe("Could not register the veto. Switch your wallet to Ethereum and try again")
+    );
+  });
+
+  test("does not ask for another chain when the wallet is already on the DAO's chain", async () => {
+    sendFails = true;
+    await render(mainnet.id, <Probe />);
+    await veto();
+
+    await waitUntil(() => expect(container.textContent).toBe("Could not register the veto. "));
   });
 });
 
