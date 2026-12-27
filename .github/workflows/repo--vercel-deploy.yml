@@ -45,13 +45,13 @@ jobs:
     environment: ${{ inputs.github_environment }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "26.15.1"
 
@@ -68,10 +68,12 @@ jobs:
 
       # The build runs project and dependency code, and the whole job can sign in to Vercel. So the
       # build runs in a container without the token and the OIDC variables, on a copy of the
-      # checkout. --standalone makes the output complete, so that only the output comes back.
+      # checkout without the OIDC token that `vercel pull` saves. --standalone makes the output
+      # complete, so that only the output comes back.
       - name: Build Project Artifacts
         run: |
           cp -a "$GITHUB_WORKSPACE" "$RUNNER_TEMP/build"
+          sed -i '/^VERCEL_OIDC_TOKEN=/d' "$RUNNER_TEMP"/build/.vercel/.env.*.local
           docker run --rm \
             --user "$(id -u):$(id -g)" \
             --volume "$RUNNER_TEMP/build:/build" \
@@ -121,7 +123,7 @@ jobs:
 
       - name: Comment preview URL on the pull request
         if: ${{ github.event_name == 'pull_request' && inputs.project_name != '' }}
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           PROJECT_NAME: ${{ inputs.project_name }}
           PREVIEW_URL: ${{ steps.deploy.outputs.url }}
