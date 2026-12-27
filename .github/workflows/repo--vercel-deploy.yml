@@ -14,6 +14,15 @@ on:
         type: string
         required: false
         default: ""
+      github_environment:
+        description: "GitHub environment that the Vercel OIDC policy requires"
+        type: string
+        required: true
+      ref:
+        description: "Commit to deploy. Leave it out to deploy the commit of the run."
+        type: string
+        required: false
+        default: ""
     secrets:
       vercel_project_id:
         description: "Vercel Project ID"
@@ -21,51 +30,87 @@ on:
       vercel_org_id:
         description: "Vercel ORG ID"
         required: true
-      vercel_token:
-        description: "Vercel TOKEN"
-        required: true
 
 env:
   VERCEL_ORG_ID: ${{ secrets.vercel_org_id }}
   VERCEL_PROJECT_ID: ${{ secrets.vercel_project_id }}
+  VERCEL_CLI: vercel@69.5.0
+  BUILD_IMAGE: node:26.15.1@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21
 
+# No `permissions` here: a called workflow can't raise them, so the callers grant `id-token: write`.
 jobs:
   build-deploy:
     if: ${{ github.actor != 'dependabot' && github.event.pull_request.head.repo.fork == false }}
     runs-on: ubuntu-latest
+    environment: ${{ inputs.github_environment }}
     steps:
-      - name: Print Vercel Project ID
-        run: |
-          echo "Vercel Project ID: ${{ env.VERCEL_PROJECT_ID }}"
-
-      - name: Install Git
-        run: sudo apt-get update && sudo apt-get install -y git
-
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
 
-      - name: Install pnpm dependencies
-        uses: ./.github/actions/install-pnpm-dependencies
+      - name: Install Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26.15.1"
 
       - name: Install Vercel CLI
-        run: pnpm add --global vercel@latest
+        run: npm install --global "$VERCEL_CLI"
+
+      - name: Sign in to Vercel with OIDC
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ secrets.vercel_org_id }}
 
       - name: Pull Vercel Environment Information
-        run: vercel pull --yes --environment=${{ inputs.environment }} --token=${{ secrets.vercel_token }}
+        run: vercel pull --yes --environment=${{ inputs.environment }}
 
+      # The build runs project and dependency code, and the whole job can sign in to Vercel. So the
+      # build runs in a container without the token and the OIDC variables, on a copy of the
+      # checkout without the OIDC token that `vercel pull` saves. --standalone makes the output
+      # complete, so that only the output comes back.
       - name: Build Project Artifacts
-        run: vercel build ${{ inputs.flags }} --token=${{ secrets.vercel_token }}
+        run: |
+          cp -a "$GITHUB_WORKSPACE" "$RUNNER_TEMP/build"
+          sed -i '/^VERCEL_OIDC_TOKEN=/d' "$RUNNER_TEMP"/build/.vercel/.env.*.local
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --volume "$RUNNER_TEMP/build:/build" \
+            --workdir /build \
+            --env CI=true \
+            --env HOME=/tmp \
+            --env VERCEL_CLI \
+            "$BUILD_IMAGE" bash -euo pipefail -c '
+              export npm_config_prefix=/tmp/npm PATH="/tmp/npm/bin:$PATH"
+              npm install --global "$VERCEL_CLI" pnpm@9
+              vercel build --standalone ${{ inputs.flags }}
+            '
+          mv "$RUNNER_TEMP/build/.vercel/output" .vercel/output
+
+      # `vercel deploy` has credentials and follows links, so no link may leave the output.
+      - name: Check the links in the build output
+        run: |
+          out="$(realpath .vercel)/output"
+          targets="$(find "$out" -type l -exec realpath -m {} +)"
+          if [ -L "$out" ] || echo "$targets" | grep -v -e "^$out/" -e "^$"; then
+            echo "::error::The build output has a link that leaves it."
+            exit 1
+          fi
 
       # A deploy authenticated with a token is not attributed to the Vercel
       # GitHub App, so Vercel posts no commit status or PR comment for it and
       # the URL would otherwise only exist in this log. The CLI prints it on
       # stdout; capture it so the steps below can surface it.
+      #
+      # --standalone copies the dependencies into every function, which is more files than
+      # Vercel accepts in one deployment (15,000). So they go up as one archive.
       - name: Deploy Project Artifacts to Vercel
         id: deploy
         shell: bash
         run: |
           set -eo pipefail
-          vercel deploy --prebuilt ${{ inputs.flags }} --force --token=${{ secrets.vercel_token }} \
+          vercel deploy --prebuilt --archive=tgz ${{ inputs.flags }} --force \
             | tee "$RUNNER_TEMP/vercel-deploy.log"
           url="$(grep -Eo 'https://[^[:space:]]+' "$RUNNER_TEMP/vercel-deploy.log" | tail -n1)"
           if [ -z "$url" ]; then
@@ -81,7 +126,7 @@ jobs:
 
       - name: Comment preview URL on the pull request
         if: ${{ github.event_name == 'pull_request' && inputs.project_name != '' }}
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           PROJECT_NAME: ${{ inputs.project_name }}
           PREVIEW_URL: ${{ steps.deploy.outputs.url }}
