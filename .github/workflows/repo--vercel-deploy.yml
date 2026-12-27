@@ -102,12 +102,15 @@ jobs:
       # GitHub App, so Vercel posts no commit status or PR comment for it and
       # the URL would otherwise only exist in this log. The CLI prints it on
       # stdout; capture it so the steps below can surface it.
+      #
+      # --standalone copies the dependencies into every function, which is more files than
+      # Vercel accepts in one deployment (15,000). So they go up as one archive.
       - name: Deploy Project Artifacts to Vercel
         id: deploy
         shell: bash
         run: |
           set -eo pipefail
-          vercel deploy --prebuilt ${{ inputs.flags }} --force \
+          vercel deploy --prebuilt --archive=tgz ${{ inputs.flags }} --force \
             | tee "$RUNNER_TEMP/vercel-deploy.log"
           url="$(grep -Eo 'https://[^[:space:]]+' "$RUNNER_TEMP/vercel-deploy.log" | tail -n1)"
           if [ -z "$url" ]; then
