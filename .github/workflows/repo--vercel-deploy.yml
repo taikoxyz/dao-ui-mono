@@ -35,7 +35,7 @@ env:
   VERCEL_ORG_ID: ${{ secrets.vercel_org_id }}
   VERCEL_PROJECT_ID: ${{ secrets.vercel_project_id }}
   VERCEL_CLI: vercel@69.5.0
-  BUILD_IMAGE: node:24.24.0@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f
+  BUILD_IMAGE: node:26.15.1@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21
 
 # No `permissions` here: a called workflow can't raise them, so the callers grant `id-token: write`.
 jobs:
@@ -53,7 +53,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: "26.15.1"
 
       - name: Install Vercel CLI
         run: npm install --global "$VERCEL_CLI"

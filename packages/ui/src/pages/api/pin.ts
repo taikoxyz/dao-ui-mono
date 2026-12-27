@@ -97,7 +97,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const form = new FormData();
   // Use Blob + the filename argument rather than `File`, which is only a
-  // global on Node >= 20; the deployment runtime is not pinned here.
+  // global on Node >= 20.
   form.append("file", new Blob([strBody], { type: "text/plain" }), UPLOAD_FILE_NAME);
   form.append("pinataMetadata", JSON.stringify({ name: UPLOAD_FILE_NAME }));
   form.append("pinataOptions", JSON.stringify({ cidVersion: 1 }));

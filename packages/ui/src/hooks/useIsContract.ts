@@ -2,9 +2,10 @@ import { isContract } from "@/utils/evm";
 import { Address, isAddress } from "viem";
 import { useQuery } from "@tanstack/react-query";
 import { usePublicClient } from "wagmi";
+import { PUB_CHAIN } from "@/constants";
 
 export function useIsContract(address?: Address) {
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: PUB_CHAIN.id });
 
   const {
     data: addressIsContract,

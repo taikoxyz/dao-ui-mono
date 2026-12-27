@@ -1,6 +1,6 @@
 import { erc20Abi } from "viem";
 import { useReadContract } from "wagmi";
-import { PUB_TOKEN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_TOKEN_ADDRESS } from "@/constants";
 
 export function useToken() {
   const {
@@ -8,6 +8,7 @@ export function useToken() {
     isError: isError1,
     isLoading: isLoading1,
   } = useReadContract({
+    chainId: PUB_CHAIN.id,
     address: PUB_TOKEN_ADDRESS,
     abi: erc20Abi,
     functionName: "totalSupply",
@@ -18,6 +19,7 @@ export function useToken() {
     isError: isError2,
     isLoading: isLoading2,
   } = useReadContract({
+    chainId: PUB_CHAIN.id,
     address: PUB_TOKEN_ADDRESS,
     abi: erc20Abi,
     functionName: "symbol",

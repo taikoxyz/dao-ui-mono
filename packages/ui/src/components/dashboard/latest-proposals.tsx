@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import EnhancedProposalCard from "@/plugins/optimistic-proposals/components/proposal/proposal-card-enhanced";
 
 export const LatestProposals = () => {
-  const { data: blockNumber } = useBlockNumber({ watch: true });
+  const { data: blockNumber } = useBlockNumber({ chainId: PUB_CHAIN.id, watch: true });
   const { data: proposalCountResponse, refetch } = useReadContract({
     address: PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS,
     abi: OptimisticTokenVotingPluginAbi,

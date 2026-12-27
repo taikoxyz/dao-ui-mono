@@ -4,7 +4,7 @@ import { useProposal } from "./useProposal";
 import { useUserCanApprove } from "@/plugins/multisig/hooks/useUserCanApprove";
 import { MultisigPluginAbi } from "@/plugins/multisig/artifacts/MultisigPlugin";
 import { useAlerts, AlertContextProps } from "@/context/Alerts";
-import { PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { useProposalApprovals } from "./useProposalApprovals";
 import { useRouter } from "next/router";
 
@@ -12,10 +12,7 @@ export function useProposalApprove(proposalId: string) {
   const { push } = useRouter();
 
   const { proposal, status: proposalFetchStatus, refetch: refetchProposal } = useProposal(proposalId, true);
-  const { data: approvals, refetch: refetchApprovals } = useProposalApprovals(
-    proposalId,
-    proposal?.parameters.snapshotBlock
-  );
+  const { data: approvals } = useProposalApprovals(proposalId, proposal?.parameters.snapshotBlock, proposal?.approvals);
 
   const { addAlert } = useAlerts() as AlertContextProps;
   const {
@@ -24,7 +21,10 @@ export function useProposalApprove(proposalId: string) {
     error: approveError,
     status: approveStatus,
   } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash: approveTxHash });
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    chainId: PUB_CHAIN.id,
+    hash: approveTxHash,
+  });
   const {
     canApprove,
     isFetching: canApproveFetching,
@@ -73,7 +73,6 @@ export function useProposalApprove(proposalId: string) {
     }, 1000 * 2);
     refetchCanApprove();
     refetchProposal();
-    refetchApprovals();
   }, [
     approveStatus,
     approveTxHash,
@@ -82,13 +81,13 @@ export function useProposalApprove(proposalId: string) {
     addAlert,
     approveError,
     push,
-    refetchApprovals,
     refetchCanApprove,
     refetchProposal,
   ]);
 
   const approveProposal = () => {
     approveWrite({
+      chainId: PUB_CHAIN.id,
       abi: MultisigPluginAbi,
       address: PUB_MULTISIG_PLUGIN_ADDRESS,
       functionName: "approve",

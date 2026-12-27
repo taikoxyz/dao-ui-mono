@@ -39,7 +39,7 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
     proposal,
     proposalFetchStatus,
     canVeto,
-    vetoes,
+    hasVetoed,
     isConfirming: isConfirmingVeto,
     vetoProposal,
   } = useProposalVeto(proposalIdx);
@@ -188,7 +188,7 @@ export default function ProposalDetail({ index: proposalIdx }: { index: number }
                         canVeto={canVeto}
                         onVeto={vetoProposal}
                         isVetoLoading={isConfirmingVeto}
-                        hasVetoed={vetoes?.some((v) => v.voter === address)}
+                        hasVetoed={hasVetoed}
                         tokenSymbol={tokenSymbol ?? "TAIKO"}
                         votes={
                           gqlProposal?.vetoes?.map(

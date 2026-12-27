@@ -72,10 +72,7 @@ const ProposalHeader: React.FC<ProposalHeaderProps> = ({ proposalIdx, proposal, 
         <div className="flex flex-wrap gap-x-10 gap-y-2">
           <div className="flex items-center gap-x-2">
             <AvatarIcon icon={IconType.APP_MEMBERS} size="sm" variant="primary" />
-            <Publisher
-              gqlProposal={gqlProposal}
-              publisher={[{ address: proposal.creator, name: profile?.name ?? "" }]}
-            />
+            <Publisher gqlProposal={gqlProposal} publisher={[{ address: creator, name: profile?.name ?? "" }]} />
           </div>
           <div className="flex items-center gap-x-2">
             <AvatarIcon icon={IconType.APP_MEMBERS} size="sm" variant="primary" />

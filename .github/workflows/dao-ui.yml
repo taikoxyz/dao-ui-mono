@@ -9,6 +9,7 @@ on:
         - ".github/workflows/dao-ui.yml"
         - ".github/workflows/repo--vercel-deploy.yml"
         - "packages/ui/**"
+        - ".github/actions/install-pnpm-dependencies/**"
         branches-ignore:
             - release-please--branches--**
 

@@ -38,7 +38,7 @@ describe("getLogsUntilNow", () => {
     const logBlocks = [start, start + WINDOW - 1n, start + WINDOW, start + 2n * WINDOW, 5000n];
     const { client } = fakeClient(5000n, logBlocks);
 
-    const logs = await getLogsUntilNow(CONTRACT, event, {}, client, start);
+    const logs = await getLogsUntilNow(CONTRACT, event, {}, client, start, logBlocks.length);
 
     expect(blocksOf(logs)).toEqual(logBlocks);
   });
@@ -48,7 +48,7 @@ describe("getLogsUntilNow", () => {
     const head = 5000n;
     const { client, ranges } = fakeClient(head, []);
 
-    await getLogsUntilNow(CONTRACT, event, {}, client, start);
+    await getLogsUntilNow(CONTRACT, event, {}, client, start, 1);
 
     expect(ranges).toEqual([
       { fromBlock: 100n, toBlock: 2099n },
@@ -62,7 +62,7 @@ describe("getLogsUntilNow", () => {
     const head = start + 2n * WINDOW; // 5000: exactly two full windows plus the head block
     const { client, ranges } = fakeClient(head, [head]);
 
-    const logs = await getLogsUntilNow(CONTRACT, event, {}, client, start);
+    const logs = await getLogsUntilNow(CONTRACT, event, {}, client, start, 1);
 
     expect(blocksOf(logs)).toEqual([head]);
     expect(ranges.at(-1)).toEqual({ fromBlock: head, toBlock: head });
@@ -71,7 +71,7 @@ describe("getLogsUntilNow", () => {
   test("scans a single window when the whole range fits in one", async () => {
     const { client, ranges } = fakeClient(150n, [120n]);
 
-    const logs = await getLogsUntilNow(CONTRACT, event, {}, client, 100n);
+    const logs = await getLogsUntilNow(CONTRACT, event, {}, client, 100n, 1);
 
     expect(blocksOf(logs)).toEqual([120n]);
     expect(ranges).toEqual([{ fromBlock: 100n, toBlock: 150n }]);
@@ -80,9 +80,33 @@ describe("getLogsUntilNow", () => {
   test("makes no request when the start block is beyond the head", async () => {
     const { client, ranges } = fakeClient(100n, [100n]);
 
-    const logs = await getLogsUntilNow(CONTRACT, event, {}, client, 101n);
+    const logs = await getLogsUntilNow(CONTRACT, event, {}, client, 101n, 1);
 
     expect(logs).toEqual([]);
     expect(ranges).toEqual([]);
+  });
+
+  test("stops with the window that completes the expected logs", async () => {
+    const start = 100n;
+    // Two logs in the second window, then millions of blocks without any.
+    const logBlocks = [start + WINDOW, start + WINDOW + 5n];
+    const { client, ranges } = fakeClient(5_000_000n, logBlocks);
+
+    const logs = await getLogsUntilNow(CONTRACT, event, {}, client, start, 2);
+
+    expect(blocksOf(logs)).toEqual(logBlocks);
+    expect(ranges).toEqual([
+      { fromBlock: 100n, toBlock: 2099n },
+      { fromBlock: 2100n, toBlock: 4099n },
+    ]);
+  });
+
+  test("scans up to the head when fewer logs than expected exist", async () => {
+    const { client, ranges } = fakeClient(5000n, [120n]);
+
+    const logs = await getLogsUntilNow(CONTRACT, event, {}, client, 100n, 2);
+
+    expect(blocksOf(logs)).toEqual([120n]);
+    expect(ranges.at(-1)?.toBlock).toBe(5000n);
   });
 });

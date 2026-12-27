@@ -1,5 +1,5 @@
 import { useConfig } from "wagmi";
-import { PUB_TOKEN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_TOKEN_ADDRESS } from "@/constants";
 import { Erc20VotesAbi } from "../artifacts/ERC20Votes";
 import { Address } from "viem";
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ export function useTokenPastVotes(holderAddress?: Address, timestamp?: bigint) {
     queryKey: ["get-past-votes", PUB_TOKEN_ADDRESS, holderAddress, timestamp?.toString()],
     queryFn: () => {
       return readContract(config, {
+        chainId: PUB_CHAIN.id,
         abi: Erc20VotesAbi,
         address: PUB_TOKEN_ADDRESS,
         functionName: "getPastVotes",

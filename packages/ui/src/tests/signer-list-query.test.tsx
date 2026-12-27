@@ -16,7 +16,6 @@ vi.mock("@apollo/client", () => ({
 }));
 vi.mock("@/constants", () => ({
   PUB_CHAIN: { id: 1 },
-  PUB_DEPLOYMENT_BLOCK: 100n,
   PUB_SIGNER_LIST_CONTRACT_ADDRESS: "0x0000000000000000000000000000000000000001",
   PUB_SUBGRAPH_URL: "https://subgraph.example",
 }));

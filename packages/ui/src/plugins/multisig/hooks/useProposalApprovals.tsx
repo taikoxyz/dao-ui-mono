@@ -2,7 +2,7 @@ import { getAbiItem } from "viem";
 import { MultisigPluginAbi } from "../artifacts/MultisigPlugin";
 import { getLogsUntilNow } from "@/utils/evm";
 import { usePublicClient } from "wagmi";
-import { PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_MULTISIG_PLUGIN_ADDRESS } from "@/constants";
 import { useQuery } from "@tanstack/react-query";
 
 const approvedEvent = getAbiItem({
@@ -10,8 +10,12 @@ const approvedEvent = getAbiItem({
   name: "Approved",
 });
 
-export function useProposalApprovals(proposalId: string, snapshotBlock: bigint | undefined) {
-  const publicClient = usePublicClient();
+export function useProposalApprovals(
+  proposalId: string,
+  snapshotBlock: bigint | undefined,
+  approvalCount: number | undefined
+) {
+  const publicClient = usePublicClient({ chainId: PUB_CHAIN.id });
 
   return useQuery({
     queryKey: [
@@ -19,19 +23,22 @@ export function useProposalApprovals(proposalId: string, snapshotBlock: bigint |
       PUB_MULTISIG_PLUGIN_ADDRESS,
       proposalId.toString(),
       snapshotBlock?.toString() ?? "",
+      approvalCount ?? 0,
       !!publicClient,
     ],
     queryFn: () => {
-      if (!publicClient || !snapshotBlock) return [];
+      if (!publicClient || !snapshotBlock || !approvalCount) return [];
 
       return getLogsUntilNow(
         PUB_MULTISIG_PLUGIN_ADDRESS,
         approvedEvent,
         {
-          proposalId: BigInt(proposalId),
+          // viem drops a bare 0n from the filter, which would match every proposal
+          proposalId: [BigInt(proposalId)],
         },
         publicClient,
-        snapshotBlock
+        snapshotBlock,
+        approvalCount
       ).then((logs) => {
         return logs.flatMap((log) => log.args);
       });

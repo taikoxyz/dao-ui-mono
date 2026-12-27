@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { IAlert } from "@/utils/types";
 import { usePublicClient } from "wagmi";
+import { PUB_CHAIN } from "@/constants";
 
 const DEFAULT_ALERT_TIMEOUT = 7 * 1000;
 
@@ -20,7 +21,7 @@ export const AlertContext = createContext<AlertContextProps | undefined>(undefin
 
 export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [alerts, setAlerts] = useState<IAlert[]>([]);
-  const client = usePublicClient();
+  const client = usePublicClient({ chainId: PUB_CHAIN.id });
 
   // addAlert keeps one identity for the provider's lifetime. Hooks list it in the
   // dependencies of the effects that raise their alerts, so a new identity re-runs

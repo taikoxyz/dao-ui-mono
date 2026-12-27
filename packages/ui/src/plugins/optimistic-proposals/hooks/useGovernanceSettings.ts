@@ -1,4 +1,4 @@
-import { PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS } from "@/constants";
 import { useConfig } from "wagmi";
 import { OptimisticTokenVotingPluginAbi } from "../artifacts/OptimisticTokenVotingPlugin.sol";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ export function useGovernanceSettings() {
     queryKey: ["governance-settings", PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS],
     queryFn: () => {
       return readContract(config, {
+        chainId: PUB_CHAIN.id,
         abi: OptimisticTokenVotingPluginAbi,
         address: PUB_DUAL_GOVERNANCE_PLUGIN_ADDRESS,
         functionName: "governanceSettings",

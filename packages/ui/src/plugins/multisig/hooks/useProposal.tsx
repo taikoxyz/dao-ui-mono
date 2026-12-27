@@ -15,7 +15,7 @@ import { ApolloClient, InMemoryCache, gql } from "@apollo/client";
 import { sanitizeProposalMetadata } from "@/utils/proposalMetadata";
 
 export function useProposal(proposalId: string, autoRefresh = false) {
-  const { data: blockNumber } = useBlockNumber({ watch: true });
+  const { data: blockNumber } = useBlockNumber({ chainId: PUB_CHAIN.id, watch: true });
 
   // Proposal onchain data
   const {

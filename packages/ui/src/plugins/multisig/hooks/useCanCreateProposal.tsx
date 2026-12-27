@@ -1,5 +1,5 @@
 import { useAccount, useReadContract } from "wagmi";
-import { PUB_SIGNER_LIST_CONTRACT_ADDRESS } from "@/constants";
+import { PUB_CHAIN, PUB_SIGNER_LIST_CONTRACT_ADDRESS } from "@/constants";
 import { SignerListAbi } from "@/plugins/security-council/artifacts/SignerList";
 
 export function useCanCreateProposal() {
@@ -10,6 +10,7 @@ export function useCanCreateProposal() {
     error,
     refetch,
   } = useReadContract({
+    chainId: PUB_CHAIN.id,
     abi: SignerListAbi,
     address: PUB_SIGNER_LIST_CONTRACT_ADDRESS,
     functionName: "isListedOrAppointedByListed",

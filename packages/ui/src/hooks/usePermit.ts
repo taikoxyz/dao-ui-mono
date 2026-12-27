@@ -10,6 +10,7 @@ export function usePermit() {
 
   const account_address = useAccount().address!;
   const erc20Contract = {
+    chainId: PUB_CHAIN.id,
     address: PUB_TOKEN_ADDRESS,
     abi: ERC20PermitAbi,
   };
