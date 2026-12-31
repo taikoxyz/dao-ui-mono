@@ -4,9 +4,7 @@ import { mainnet, holesky } from '@reown/appkit/networks';
 import { defineChain } from 'viem';
 import { http } from '@wagmi/core';
 
-// Use a placeholder project ID if not configured
-const projectId =
-	import.meta.env.VITE_WALLETCONNECT_PROJECT_ID || '2f05a2c33e87c088e2f5b1e30f6d7e76';
+const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
 
 // Define Taiko chain
 const taiko = defineChain({
